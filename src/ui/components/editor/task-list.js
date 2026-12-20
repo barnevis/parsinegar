@@ -131,6 +131,7 @@ class TaskBoxWidget extends WidgetType {
  */
 function buildTaskDecorations(view) {
   const selection = view.state.selection.main;
+  const readOnly = view.state.readOnly === true;
   const builder = [];
   for (const { from, to } of view.visibleRanges) {
     for (let pos = from; pos <= to;) {
@@ -138,7 +139,7 @@ function buildTaskDecorations(view) {
       if (TASK_LINE_PATTERN.test(line.text)) {
         const box = findTaskBox(line, line.from);
         if (box) {
-          if (selection.from > box.to || selection.to < box.from) {
+          if (readOnly || selection.from > box.to || selection.to < box.from) {
             builder.push(
               Decoration.replace({ widget: new TaskBoxWidget(box.checked, box.from, foldOf(view, box.from)) }).range(box.from, box.to),
             );
@@ -194,7 +195,7 @@ const taskMarkerPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet || hasFoldEffects(update)) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || hasFoldEffects(update) || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildTaskDecorations(update.view);
       }
     }

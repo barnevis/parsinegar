@@ -252,6 +252,7 @@ export function isParkedOnEmptyMarker(lineText, lineFrom, markerEnd, selection) 
  */
 function buildMarkerDecorations(view) {
   const selection = view.state.selection.main;
+  const readOnly = view.state.readOnly === true;
   const builder = [];
   for (const { from, to } of view.visibleRanges) {
     const found = collectListParents(view, from, to);
@@ -263,8 +264,8 @@ function buildMarkerDecorations(view) {
         if (match) {
           const markerStart = line.from + match[0].indexOf(match[1] ?? match[2]);
           const markerEnd = line.from + match[0].length;
-          const parkedOnEmpty = isParkedOnEmptyMarker(line.text, line.from, markerEnd, selection);
-          if ((selection.from >= markerEnd || selection.to < markerStart) && !parkedOnEmpty) {
+          const parkedOnEmpty = !readOnly && isParkedOnEmptyMarker(line.text, line.from, markerEnd, selection);
+          if (readOnly || ((selection.from >= markerEnd || selection.to < markerStart) && !parkedOnEmpty)) {
             const label = match[1] ? '• ' : `${match[2]}. `;
             const parent = parents.get(markerStart) ?? null;
             const folded = parent !== null && isFoldedRange(view.state, parent.foldFrom, parent.foldTo);
@@ -315,7 +316,7 @@ const markerDecorationPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet || hasFoldEffects(update)) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || hasFoldEffects(update) || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildMarkerDecorations(update.view);
       }
     }
@@ -494,6 +495,7 @@ export function isBareLinkUrl(tree, from, to) {
  */
 export function buildMarkRevealDecorations(view) {
   const selection = view.state.selection.main;
+  const readOnly = view.state.readOnly === true;
   const pending = [];
   // The parser runs incrementally in the background; force it through for
   // the visible document so the first paint already reveals correctly.
@@ -502,13 +504,13 @@ export function buildMarkRevealDecorations(view) {
   if (!tree) {
     return Decoration.set([]);
   }
-  const containerRevealed = (rangeFrom, rangeTo, containers) => containers.some(
+  const containerRevealed = (rangeFrom, rangeTo, containers) => !readOnly && containers.some(
     (container) => container.from <= rangeFrom
       && container.to >= rangeTo
       && rangesOverlap(selection.from, selection.to, container.from, container.to),
   );
   for (const { from, to } of view.visibleRanges) {
-    const containers = collectInlineContainers(tree, from, to);
+    const containers = readOnly ? [] : collectInlineContainers(tree, from, to);
     const extended = collectExtendedMarkRanges(view.state.doc, tree, from, to);
     highlightTree(tree, persianHighlight, (rangeFrom, rangeTo, classes) => {
       if (!MARK_REVEAL_PATTERN.test(classes)) {
@@ -522,6 +524,9 @@ export function buildMarkRevealDecorations(view) {
         pending.push({ from: rangeFrom, to: rangeTo, cls: 'parsi-mark parsi-mark-open parsi-link' });
         return;
       }
+      if (readOnly) {
+        return;
+      }
       if (rangesOverlap(selection.from, selection.to, rangeFrom, rangeTo)) {
         pending.push({ from: rangeFrom, to: rangeTo, cls: 'parsi-mark-open' });
         return;
@@ -531,7 +536,7 @@ export function buildMarkRevealDecorations(view) {
       }
     }, from, to);
     for (const range of extended) {
-      if (rangesOverlap(selection.from, selection.to, range.from, range.to)) {
+      if (!readOnly && rangesOverlap(selection.from, selection.to, range.from, range.to)) {
         pending.push({ from: range.from, to: range.to, cls: 'parsi-mark-open' });
         continue;
       }
@@ -561,7 +566,7 @@ const markRevealPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildMarkRevealDecorations(update.view);
       }
     }
@@ -578,7 +583,7 @@ const markRevealPlugin = ViewPlugin.fromClass(
  * composition are unaffected.
  */
 const emptyMarkerAssocFilter = EditorState.transactionFilter.of((tr) => {
-  if (tr.docChanged) {
+  if (tr.docChanged || tr.state.readOnly) {
     return tr;
   }
   const selection = tr.newSelection.main;

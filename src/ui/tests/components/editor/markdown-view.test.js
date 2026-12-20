@@ -809,3 +809,78 @@ test('should_reveal_all_markdown_marks_and_preserve_history_in_source_mode', () 
     host.remove();
   }
 });
+
+test('should_keep_all_markdown_marks_rendered_and_never_reveal_them_in_read_only_mode', () => {
+  const sample = [
+    '# عنوان',
+    '',
+    '**پررنگ** و *مورب* و ==برجسته== و `کد` و [پیوند](https://example.com)',
+    '',
+    '- [ ] کار اول',
+    '- آیتم دوم',
+    '',
+    '---',
+    '',
+    '```js',
+    'const x = 1;',
+    '```',
+    '',
+    '...هشدار',
+    'متن هشدار',
+    '...',
+    '',
+    '...شعر',
+    'بیت اول   بیت دوم',
+    '...',
+    '',
+    '![تصویر](https://example.com/a.png)',
+    '',
+    '| سرستون |',
+    '| --- |',
+    '| مقدار |',
+  ].join('\n');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const editor = createMarkdownView(host, { document: sample });
+  try {
+    const view = EditorView.findFromDOM(host.querySelector('.cm-content'));
+    // Place cursor inside heading & bold in write mode: marks reveal normally.
+    view.dispatch({ selection: EditorSelection.cursor(4) });
+    assert.ok(host.querySelector('.parsi-mark-open'), 'expected marks revealed in write mode');
+
+    // Switch to read-only mode: previously revealed marks must immediately hide,
+    // and moving selection across every construct must never reopen raw syntax.
+    editor.setReadOnly(true);
+    assert.equal(host.querySelector('.parsi-mark-open'), null, 'expected no open marks on entering read-only mode');
+    assert.equal(host.querySelector('.parsi-table-source'), null, 'expected no table source toggle in read-only mode');
+    assert.ok(host.querySelector('.parsi-table'), 'expected table rendered in read-only mode');
+    assert.ok(host.querySelector('.parsi-task-box'), 'expected task box rendered in read-only mode');
+    assert.ok(host.querySelector('.parsi-highlight'), 'expected highlight rendered in read-only mode');
+    assert.ok(host.querySelector('.parsi-hr-line'), 'expected horizontal rule rendered in read-only mode');
+    assert.ok(host.querySelector('.parsi-admonition-label'), 'expected admonition label rendered in read-only mode');
+    assert.ok(host.querySelector('.parsi-image'), 'expected image rendered in read-only mode');
+
+    // Sweep selection across every single line in read-only mode.
+    for (let lineNo = 1; lineNo <= view.state.doc.lines; lineNo += 1) {
+      const line = view.state.doc.line(lineNo);
+      view.dispatch({ selection: EditorSelection.range(line.from, line.to) });
+      assert.equal(host.querySelector('.parsi-mark-open'), null, `expected no open marks on line ${lineNo} in read-only mode`);
+      assert.ok(host.querySelector('.parsi-table'), `expected table to stay rendered on line ${lineNo}`);
+      assert.ok(host.querySelector('.parsi-task-box'), `expected task box to stay rendered on line ${lineNo}`);
+      assert.ok(host.querySelector('.parsi-admonition-label'), `expected admonition label to stay rendered on line ${lineNo}`);
+      assert.ok(host.querySelector('.parsi-hr-line'), `expected HR to stay rendered on line ${lineNo}`);
+      assert.equal(host.querySelectorAll('.parsi-fence-hidden').length, 6, `expected all 6 fence lines hidden on line ${lineNo}`);
+    }
+
+    // Switching back to write mode (with selection outside the table) restores
+    // the rendered table's source toggle and cursor reveal.
+    view.dispatch({ selection: EditorSelection.cursor(0) });
+    editor.setReadOnly(false);
+    assert.ok(host.querySelector('.parsi-table-source'), 'expected table source toggle restored in write mode');
+    view.dispatch({ selection: EditorSelection.cursor(4) });
+    assert.ok(host.querySelector('.parsi-mark-open'), 'expected cursor reveal restored in write mode');
+  } finally {
+    editor.destroy();
+    host.remove();
+  }
+});

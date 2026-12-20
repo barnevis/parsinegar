@@ -67,6 +67,28 @@ function scanFences(doc) {
  */
 export function collectFenceHides(state) {
   const hidden = [];
+  const readOnly = state.readOnly === true;
+  if (readOnly) {
+    // In read-only mode even empty fenced blocks keep their delimiters hidden
+    // so no raw Markdown markers surface on click or selection.
+    let open = null;
+    for (let number = 1; number <= state.doc.lines; number += 1) {
+      const line = state.doc.line(number);
+      if (!FENCE_PATTERN.test(line.text)) {
+        continue;
+      }
+      if (!open) {
+        open = { from: line.from, to: line.to };
+      } else {
+        hidden.push(open, { from: line.from, to: line.to });
+        open = null;
+      }
+    }
+    if (open) {
+      hidden.push(open);
+    }
+    return hidden;
+  }
   for (const block of scanFences(state.doc)) {
     if (!selectionTouches(state.selection, block.openFrom, block.openTo)) {
       hidden.push({ from: block.openFrom, to: block.openTo });
@@ -96,7 +118,7 @@ const fenceDecorationPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildFenceDecorations(update.view);
       }
     }

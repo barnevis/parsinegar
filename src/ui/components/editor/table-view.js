@@ -221,6 +221,7 @@ function selectionTouches(selection, from, to) {
  */
 export function collectTablesFrom(state, from, to) {
   const tree = syntaxTree(state);
+  const readOnly = state.readOnly === true;
   const tables = [];
   tree.iterate({
     from,
@@ -229,7 +230,7 @@ export function collectTablesFrom(state, from, to) {
       if (node.name !== 'Table') {
         return;
       }
-      if (selectionTouches(state.selection, node.from, node.to)) {
+      if (!readOnly && selectionTouches(state.selection, node.from, node.to)) {
         return;
       }
       const table = readTable(state.doc, node);
@@ -639,13 +640,15 @@ function buildSourceButton(document, view, tableFrom) {
  * so wide tables never break the paper layout.
  */
 class TableWidget extends WidgetType {
-  constructor(table) {
+  constructor(table, readOnly = false) {
     super();
     this.table = table;
+    this.readOnly = readOnly === true;
   }
 
   eq(other) {
     return other instanceof TableWidget
+      && other.readOnly === this.readOnly
       && other.table.from === this.table.from
       && other.table.to === this.table.to
       && JSON.stringify(other.table.header) === JSON.stringify(this.table.header)
@@ -663,16 +666,19 @@ class TableWidget extends WidgetType {
   /**
    * Builds the table node for the collected header, rows and alignments.
    * @param {object} view Active editor view.
-   * @returns {HTMLElement} Wrapper holding the source toggle and the table.
+   * @returns {HTMLElement} Wrapper holding the source toggle (when editable) and the table.
    */
   toDOM(view) {
     const { header, rows, aligns } = this.table;
+    const readOnly = this.readOnly || view.state.readOnly === true;
     const wrapper = document.createElement('div');
     wrapper.className = 'parsi-table-wrapper';
-    const bar = document.createElement('div');
-    bar.className = 'parsi-table-bar';
-    bar.append(buildSourceButton(document, view, this.table.from));
-    wrapper.append(bar);
+    if (!readOnly) {
+      const bar = document.createElement('div');
+      bar.className = 'parsi-table-bar';
+      bar.append(buildSourceButton(document, view, this.table.from));
+      wrapper.append(bar);
+    }
     const table = document.createElement('table');
     table.className = 'parsi-table';
     const head = document.createElement('thead');
@@ -721,9 +727,10 @@ const tableIconBase = Facet.define({
  * @returns {object} Decoration set.
  */
 function buildTableDecorations(state) {
+  const readOnly = state.readOnly === true;
   const builder = [];
   for (const table of collectTablesFrom(state, 0, state.doc.length)) {
-    builder.push(Decoration.replace({ widget: new TableWidget(table), block: true }).range(table.from, table.to));
+    builder.push(Decoration.replace({ widget: new TableWidget(table, readOnly), block: true }).range(table.from, table.to));
   }
   return Decoration.set(builder);
 }
@@ -738,7 +745,7 @@ export const tableField = StateField.define({
     return buildTableDecorations(state);
   },
   update(deco, transaction) {
-    if (transaction.docChanged || transaction.selection || transaction.reconfigured) {
+    if (transaction.docChanged || transaction.selection || transaction.reconfigured || transaction.startState.readOnly !== transaction.state.readOnly) {
       return buildTableDecorations(transaction.state);
     }
     return deco;
@@ -907,6 +914,9 @@ function tableCellStops(state, tableFrom) {
 function jumpTableCell(forward) {
   return (view) => {
     const { state } = view;
+    if (state.readOnly) {
+      return false;
+    }
     const head = state.selection.main.head;
     const tree = syntaxTree(state);
     if (!tree) {

@@ -153,6 +153,7 @@ function collectLinks(tree, doc, from, to) {
  */
 export function collectImagesFrom(state, from, to) {
   const tree = syntaxTree(state);
+  const readOnly = state.readOnly === true;
   const links = collectLinks(tree, state.doc, from, to);
   const images = [];
   tree.iterate({
@@ -162,7 +163,7 @@ export function collectImagesFrom(state, from, to) {
       if (node.name !== 'Image') {
         return;
       }
-      if (selectionTouches(state.selection, node.from, node.to)) {
+      if (!readOnly && selectionTouches(state.selection, node.from, node.to)) {
         return;
       }
       const image = readImage(state.doc, node, links);
@@ -209,7 +210,7 @@ const imageDecorationPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildImageDecorations(update.view);
       }
     }

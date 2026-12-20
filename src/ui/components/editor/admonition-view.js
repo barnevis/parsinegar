@@ -168,9 +168,9 @@ function kindClass(kind) {
  */
 function buildAdmonitionDecorations(view) {
   const pending = [];
-  const { selection } = view.state;
+  const { selection, readOnly } = view.state;
   for (const block of collectAdmonitions(view.state)) {
-    const touched = (from, to) => selectionTouches(selection, from, to);
+    const touched = (from, to) => !readOnly && selectionTouches(selection, from, to);
     const openLine = view.state.doc.lineAt(block.openFrom);
     const lastNumber = view.state.doc.lineAt(block.to).number;
     const single = openLine.number === lastNumber;
@@ -232,7 +232,7 @@ const admonitionDecorationPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildAdmonitionDecorations(update.view);
       }
     }

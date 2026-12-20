@@ -110,9 +110,9 @@ export function collectPoems(state) {
  */
 function buildPoemDecorations(view) {
   const pending = [];
-  const { selection } = view.state;
+  const { selection, readOnly } = view.state;
   for (const block of collectPoems(view.state)) {
-    const touched = (from, to) => selectionTouches(selection, from, to);
+    const touched = (from, to) => !readOnly && selectionTouches(selection, from, to);
     const openLine = view.state.doc.lineAt(block.openFrom);
     if (!touched(block.openFrom, block.openTo)) {
       pending.push({
@@ -166,7 +166,7 @@ const poemDecorationPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildPoemDecorations(update.view);
       }
     }

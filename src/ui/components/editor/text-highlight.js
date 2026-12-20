@@ -59,6 +59,7 @@ function collectCodeRanges(view, from, to) {
  */
 function buildHighlightDecorations(view) {
   const selection = view.state.selection.main;
+  const readOnly = view.state.readOnly === true;
   const builder = [];
   for (const { from, to } of view.visibleRanges) {
     const codeRanges = collectCodeRanges(view, from, to);
@@ -70,7 +71,7 @@ function buildHighlightDecorations(view) {
         const matchStart = line.from + match.index;
         const matchEnd = matchStart + match[0].length;
         const inCode = codeRanges.some(({ from: codeFrom, to: codeTo }) => matchStart < codeTo && matchEnd > codeFrom);
-        if (!inCode && (selection.from > matchEnd || selection.to < matchStart)) {
+        if (!inCode && (readOnly || selection.from > matchEnd || selection.to < matchStart)) {
           builder.push(Decoration.mark({ class: 'parsi-delim' }).range(matchStart, matchStart + 2));
           builder.push(Decoration.mark({ class: 'parsi-highlight' }).range(matchStart + 2, matchEnd - 2));
           builder.push(Decoration.mark({ class: 'parsi-delim' }).range(matchEnd - 2, matchEnd));
@@ -89,7 +90,7 @@ const highlightPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildHighlightDecorations(update.view);
       }
     }

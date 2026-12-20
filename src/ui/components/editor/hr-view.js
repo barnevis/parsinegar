@@ -34,11 +34,12 @@ export function collectHrHides(state) {
   if (!tree) {
     return [];
   }
+  const readOnly = state.readOnly === true;
   const hidden = [];
   tree.iterate({
     enter: (node) => {
       if (node.name === 'HorizontalRule') {
-        if (!selectionTouches(state.selection, node.from, node.to)) {
+        if (readOnly || !selectionTouches(state.selection, node.from, node.to)) {
           hidden.push({ from: node.from, to: node.to });
         }
       }
@@ -72,7 +73,7 @@ const hrDecorationPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || update.startState.readOnly !== update.state.readOnly) {
         this.decorations = buildHrDecorations(update.view);
       }
     }
