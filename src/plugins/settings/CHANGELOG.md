@@ -1,5 +1,13 @@
 # Changelog — parsinegar.settings
 
+## [0.7.0]
+
+### Added
+
+- Accepted `collapsedFolders` preference (unique non-empty folder id strings,
+  up to 500 ids of 200 characters, defaulting to `[]`): remembers collapsed
+  folders across sessions; malformed values reject, old records backfill.
+
 ## [0.6.0]
 
 ### Added

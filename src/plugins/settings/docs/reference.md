@@ -20,7 +20,7 @@
 
 ## API عمومی
 
-**سرویس:** `parsinegar.settings.service`. تنظیمات `{ theme, direction, fontSize, filesSort, mindmapLayout, syncIgnore, syncCommitAuto }`‌اند:
+**سرویس:** `parsinegar.settings.service`. تنظیمات `{ theme, direction, fontSize, filesSort, mindmapLayout, syncIgnore, syncCommitAuto, collapsedFolders }`‌اند:
 
 - `theme`: برابر `'light'` یا `'dark'` یا `'device'` (پیروی از سیستم‌عامل) یا `'sepia'`.
 - `direction`: برابر `'auto'` یا `'rtl'` یا `'ltr'` — جهت مبنای سند ویرایش‌شده.
@@ -29,8 +29,9 @@
 - `mindmapLayout`: چیدمان نقشه ذهنی — `'rtl'` (ریشه راست، شاخه‌ها به چپ) یا `'ltr'` یا `'side'` یا `'down'`.
 - `syncIgnore`: آرایهٔ الگوهای gitignore-گونه (بیشینهٔ ۵۰ الگوی ۲۰۰ نویسه‌ای).
 - `syncCommitAuto`: بولین — پیام کامیت خودکار در همگام‌سازی.
+- `collapsedFolders`: آرایهٔ یکتای شناسهٔ پوشه‌های بسته در نمای سندها (بیشینهٔ ۵۰۰ شناسهٔ ۲۰۰ نویسه‌ای).
 
-پیش‌فرض‌ها `{ theme: 'device', direction: 'auto', fontSize: 16, filesSort: 'updated-desc', mindmapLayout: 'rtl', syncIgnore: [], syncCommitAuto: true }`‌اند.
+پیش‌فرض‌ها `{ theme: 'device', direction: 'auto', fontSize: 16, filesSort: 'updated-desc', mindmapLayout: 'rtl', syncIgnore: [], syncCommitAuto: true, collapsedFolders: [] }`‌اند.
 
 ### `getSettings()`
 

@@ -1908,6 +1908,75 @@ test('should_keep_folder_collapsed_when_document_is_opened', async () => {
   }
 });
 
+test('should_restore_collapsed_folders_across_sessions_and_persist_toggles', async () => {
+  const documents = createDocuments([
+    { id: 'd1', title: 'سند یک', content: '', folderId: 'folder-1', updatedAt: 4 },
+    { id: 'd2', title: 'سند دو', content: '', folderId: 'folder-2', updatedAt: 3 },
+    { id: 'd3', title: 'سند سه', content: '', folderId: 'folder-3', updatedAt: 2 },
+  ]);
+  await documents.createFolder('پوشه ۱');
+  await documents.createFolder('پوشه ۲');
+  await documents.createFolder('پوشه ۳');
+  const settings = createSettings({ theme: 'device', direction: 'auto', fontSize: 16, collapsedFolders: [] });
+
+  const firstSession = await mountWithSettings(documents, settings);
+  try {
+    inChild(firstSession, 'parsi-side-panel', '[data-folder-toggle="folder-2"]').click();
+    await settled();
+    inChild(firstSession, 'parsi-side-panel', '[data-folder-toggle="folder-3"]').click();
+    await settled();
+    await settled();
+    assert.ok(inChild(firstSession, 'parsi-side-panel', '[data-doc-id="d1"]'), 'expected folder 1 open');
+    assert.equal(inChild(firstSession, 'parsi-side-panel', '[data-doc-id="d2"]'), null, 'expected folder 2 closed');
+    assert.equal(inChild(firstSession, 'parsi-side-panel', '[data-doc-id="d3"]'), null, 'expected folder 3 closed');
+  } finally {
+    firstSession.remove();
+  }
+
+  const nextSession = await mountWithSettings(documents, settings);
+  try {
+    assert.equal(inChild(nextSession, 'parsi-side-panel', '[data-folder-toggle="folder-1"]').getAttribute('aria-expanded'), 'true', 'expected folder 1 restored open');
+    assert.equal(inChild(nextSession, 'parsi-side-panel', '[data-folder-toggle="folder-2"]').getAttribute('aria-expanded'), 'false', 'expected folder 2 restored closed');
+    assert.equal(inChild(nextSession, 'parsi-side-panel', '[data-folder-toggle="folder-3"]').getAttribute('aria-expanded'), 'false', 'expected folder 3 restored closed');
+    assert.ok(inChild(nextSession, 'parsi-side-panel', '[data-doc-id="d1"]'), 'expected folder 1 document visible on boot');
+    assert.equal(inChild(nextSession, 'parsi-side-panel', '[data-doc-id="d2"]'), null, 'expected folder 2 document hidden on boot');
+    assert.equal(inChild(nextSession, 'parsi-side-panel', '[data-doc-id="d3"]'), null, 'expected folder 3 document hidden on boot');
+
+    inChild(nextSession, 'parsi-side-panel', '[data-folder-toggle="folder-2"]').click();
+    await settled();
+    await settled();
+    assert.ok(inChild(nextSession, 'parsi-side-panel', '[data-doc-id="d2"]'), 'expected folder 2 open after toggle');
+    assert.deepEqual(settings.calls.at(-1), { collapsedFolders: ['folder-3'] });
+  } finally {
+    nextSession.remove();
+  }
+});
+
+test('should_prune_deleted_folder_and_descendants_from_persisted_collapsed_folders', async () => {
+  const documents = createDocuments([
+    { id: 'd1', title: 'ماندگار', content: '', folderId: 'folder-4', updatedAt: 1 },
+  ]);
+  await documents.createFolder('پوشه ۱');
+  const parent = await documents.createFolder('پوشه ۲');
+  await documents.createFolder('زیرپوشه', parent.id);
+  await documents.createFolder('پوشه ۳');
+  const settings = createSettings({ theme: 'device', direction: 'auto', fontSize: 16, collapsedFolders: ['folder-2', 'folder-3', 'folder-4'] });
+
+  const element = await mountWithSettings(documents, settings);
+  try {
+    inChild(element, 'parsi-side-panel', '[data-doc-menu="folder:folder-2"]').click();
+    await settled();
+    inChild(element, 'parsi-side-panel', '[data-folder-delete="folder-2"]').click();
+    await settled();
+    inChild(element, 'parsi-modal-dialog', '[data-confirm-delete="yes"]').click();
+    await settled();
+    await settled();
+    assert.deepEqual(settings.calls.at(-1), { collapsedFolders: ['folder-4'] }, 'expected deleted folder and nested child pruned');
+  } finally {
+    element.remove();
+  }
+});
+
 test('should_swap_center_to_mindmap_when_rail_selects_it', async () => {
   const documents = createDocuments([{ id: 'd1', title: 'نقشه', content: '- الف\n  - ب', updatedAt: 1 }]);
   const element = await mountWithDocuments(documents);

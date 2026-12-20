@@ -130,12 +130,22 @@ test('should_persist_valid_settings_and_reject_invalid_values_when_saved', async
     assert.equal(instance.ready, true);
     const settings = instance.ui.captured.context.services[SETTINGS];
 
-    const saved = await settings.saveSettings({ theme: 'sepia', direction: 'rtl', fontSize: 18 });
+    const saved = await settings.saveSettings({
+      theme: 'sepia',
+      direction: 'rtl',
+      fontSize: 18,
+      collapsedFolders: ['folder-2', 'folder-3'],
+    });
     assert.equal(saved.theme, 'sepia');
     const readBack = await settings.getSettings();
     assert.deepEqual(
-      { theme: readBack.theme, direction: readBack.direction, fontSize: readBack.fontSize },
-      { theme: 'sepia', direction: 'rtl', fontSize: 18 },
+      {
+        theme: readBack.theme,
+        direction: readBack.direction,
+        fontSize: readBack.fontSize,
+        collapsedFolders: readBack.collapsedFolders,
+      },
+      { theme: 'sepia', direction: 'rtl', fontSize: 18, collapsedFolders: ['folder-2', 'folder-3'] },
     );
 
     await assert.rejects(
@@ -147,6 +157,11 @@ test('should_persist_valid_settings_and_reject_invalid_values_when_saved', async
       () => settings.saveSettings({ fontSize: 99 }),
       (error) => error?.code === 'SETTINGS_INVALID_VALUE',
       'an out-of-range font size must be rejected',
+    );
+    await assert.rejects(
+      () => settings.saveSettings({ collapsedFolders: ['folder-1', ''] }),
+      (error) => error?.code === 'SETTINGS_INVALID_VALUE',
+      'an invalid collapsedFolders list must be rejected',
     );
     const afterRejection = await settings.getSettings();
     assert.equal(afterRejection.theme, 'sepia', 'a rejected patch must leave stored settings untouched');

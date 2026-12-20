@@ -107,9 +107,22 @@ export function createDocuments(initial = []) {
       return renamed;
     },
     async deleteFolder(id) {
-      folders.delete(id);
+      const doomed = new Set([id]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const folder of folders.values()) {
+          if (folder.parentId && doomed.has(folder.parentId) && !doomed.has(folder.id)) {
+            doomed.add(folder.id);
+            grew = true;
+          }
+        }
+      }
+      for (const folderId of doomed) {
+        folders.delete(folderId);
+      }
       for (const [docId, record] of docs) {
-        if ((record.folderId ?? null) === id) {
+        if (doomed.has(record.folderId)) {
           docs.delete(docId);
         }
       }

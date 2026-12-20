@@ -63,7 +63,7 @@ test('should_save_valid_patch_and_publish_change_when_saving', async () => {
 
 test('should_keep_current_values_for_absent_fields_when_saving', async () => {
   const service = createService(createState([{ id: 'preferences', theme: 'dark', direction: 'rtl', fontSize: 18 }]));
-  assert.deepEqual(await service.saveSettings({ theme: 'light' }), { theme: 'light', direction: 'rtl', fontSize: 18, filesSort: 'updated-desc', mindmapLayout: 'rtl', syncIgnore: [], syncCommitAuto: true });
+  assert.deepEqual(await service.saveSettings({ theme: 'light' }), { theme: 'light', direction: 'rtl', fontSize: 18, filesSort: 'updated-desc', mindmapLayout: 'rtl', syncIgnore: [], syncCommitAuto: true, collapsedFolders: [] });
 });
 
 test('should_accept_boolean_commit_mode_when_saving', async () => {
@@ -193,4 +193,35 @@ test('should_reject_invalid_ignore_patterns_when_saving', async () => {
     assert.equal(error?.code, 'SETTINGS_INVALID_VALUE', 'expected rejection');
     assert.deepEqual(error?.detail, { field: 'syncIgnore' });
   }
+});
+
+test('should_accept_valid_collapsed_folders_and_deduplicate_when_saving', async () => {
+  const service = createService(createState());
+  const saved = await service.saveSettings({ collapsedFolders: ['folder-2', 'folder-1', 'folder-2'] });
+  assert.deepEqual(saved.collapsedFolders, ['folder-2', 'folder-1']);
+  assert.deepEqual((await service.getSettings()).collapsedFolders, ['folder-2', 'folder-1']);
+  assert.deepEqual((await service.saveSettings({ collapsedFolders: [] })).collapsedFolders, []);
+});
+
+test('should_backfill_collapsed_folders_for_old_records_when_reading', async () => {
+  const service = createService(createState([{ id: 'preferences', theme: 'dark' }]));
+  assert.deepEqual((await service.getSettings()).collapsedFolders, []);
+});
+
+test('should_sanitize_junk_collapsed_folders_when_reading', async () => {
+  const service = createService(createState([
+    { id: 'preferences', collapsedFolders: ['f1', ' ', 42, null, 'f1', 'x'.repeat(201), 'f2'] },
+  ]));
+  assert.deepEqual((await service.getSettings()).collapsedFolders, ['f1', 'f2']);
+});
+
+test('should_reject_invalid_collapsed_folders_when_saving', async () => {
+  const published = [];
+  const service = createService(createState([], published));
+  for (const collapsedFolders of ['folder-1', ['f1', ''], ['f1', '   '], ['f1', 42], ['x'.repeat(201)], new Array(501).fill('f')]) {
+    const error = await service.saveSettings({ collapsedFolders }).catch((caught) => caught);
+    assert.equal(error?.code, 'SETTINGS_INVALID_VALUE', 'expected rejection');
+    assert.deepEqual(error?.detail, { field: 'collapsedFolders' });
+  }
+  assert.deepEqual(published, []);
 });

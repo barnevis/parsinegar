@@ -24,8 +24,12 @@ const FILES_SORTS = ['name', 'name-desc', 'updated-desc', 'updated-asc', 'create
 // capped so one wild paste cannot bloat every settings read.
 const SYNC_IGNORE_MAX = 50;
 const SYNC_IGNORE_PATTERN_MAX = 200;
+// Collapsed folder ids remembered across sessions: capped to keep the single
+// preferences record compact even after long-lived workspaces.
+const COLLAPSED_FOLDERS_MAX = 500;
+const COLLAPSED_FOLDER_ID_MAX = 200;
 
-const DEFAULT_SETTINGS = { theme: 'device', direction: 'auto', fontSize: 16, filesSort: 'updated-desc', mindmapLayout: 'rtl', syncIgnore: [], syncCommitAuto: true };
+const DEFAULT_SETTINGS = { theme: 'device', direction: 'auto', fontSize: 16, filesSort: 'updated-desc', mindmapLayout: 'rtl', syncIgnore: [], syncCommitAuto: true, collapsedFolders: [] };
 
 /**
  * Builds a standard Bonyan boundary error.
@@ -79,6 +83,33 @@ function sanitizeSyncIgnore(value) {
 }
 
 /**
+ * Sanitizes stored or incoming collapsed folder ids: keeps unique non-empty
+ * strings within caps, drops invalid entries.
+ * @param {unknown} value Raw value.
+ * @returns {Array<string>} Valid unique folder ids.
+ */
+function sanitizeCollapsedFolders(value) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const unique = new Set();
+  for (const id of value) {
+    if (typeof id !== 'string') {
+      continue;
+    }
+    const trimmed = id.trim();
+    if (trimmed.length === 0 || trimmed.length > COLLAPSED_FOLDER_ID_MAX) {
+      continue;
+    }
+    unique.add(trimmed);
+    if (unique.size >= COLLAPSED_FOLDERS_MAX) {
+      break;
+    }
+  }
+  return [...unique];
+}
+
+/**
  * Sanitizes one stored or incoming value per field, falling back per field.
  * @param {object} input Raw values.
  * @returns {object} Complete valid settings.
@@ -96,6 +127,7 @@ function sanitizeSettings(input = {}) {
     mindmapLayout: MINDMAP_LAYOUTS.includes(source.mindmapLayout) ? source.mindmapLayout : DEFAULT_SETTINGS.mindmapLayout,
     syncIgnore: sanitizeSyncIgnore(source.syncIgnore),
     syncCommitAuto: source.syncCommitAuto === false ? false : DEFAULT_SETTINGS.syncCommitAuto,
+    collapsedFolders: sanitizeCollapsedFolders(source.collapsedFolders),
   };
 }
 
@@ -137,6 +169,15 @@ function validatePatch(patch) {
   if ('syncCommitAuto' in source && typeof source.syncCommitAuto !== 'boolean') {
     throw settingsError('SETTINGS_INVALID_VALUE', 'Invalid syncCommitAuto value: must be boolean', { field: 'syncCommitAuto' });
   }
+  if ('collapsedFolders' in source) {
+    const ids = source.collapsedFolders;
+    const bad = !Array.isArray(ids)
+      || ids.length > COLLAPSED_FOLDERS_MAX
+      || ids.some((id) => typeof id !== 'string' || id.trim().length === 0 || id.trim().length > COLLAPSED_FOLDER_ID_MAX);
+    if (bad) {
+      throw settingsError('SETTINGS_INVALID_VALUE', 'Invalid collapsedFolders value', { field: 'collapsedFolders' });
+    }
+  }
 }
 
 /**
@@ -164,6 +205,8 @@ function createService(state) {
 
 export {
   CHANGED_EVENT,
+  COLLAPSED_FOLDERS_MAX,
+  COLLAPSED_FOLDER_ID_MAX,
   COLLECTION,
   DEFAULT_SETTINGS,
   DIRECTIONS,

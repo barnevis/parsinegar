@@ -226,3 +226,23 @@ test('should_ignore_ignore_patterns_without_api_or_list_when_requested', async (
   assert.equal(await applier.saveSyncIgnore('nope'), 'ignored');
   assert.equal(await applier.saveSyncIgnore(null), 'ignored');
 });
+
+test('should_save_collapsed_folders_without_touching_traits_when_requested', async () => {
+  const service = createService();
+  const applier = createSettingsApplier({ settingsApi: service });
+  await applier.load();
+  assert.equal(await applier.saveCollapsedFolders(['folder-2', ' folder-1 ', 'folder-2', '']), 'applied');
+  assert.deepEqual(applier.getState().settings.collapsedFolders, ['folder-2', 'folder-1']);
+  assert.deepEqual(service.calls, [{ collapsedFolders: ['folder-2', 'folder-1'] }]);
+  assert.equal(applier.getState().direction, 'auto');
+  assert.equal(applier.getState().fontSize, 16);
+});
+
+test('should_ignore_collapsed_folders_without_api_or_list_when_requested', async () => {
+  const missing = createSettingsApplier({});
+  assert.equal(await missing.saveCollapsedFolders(['folder-1']), 'ignored');
+  const applier = createSettingsApplier({ settingsApi: createService() });
+  await applier.load();
+  assert.equal(await applier.saveCollapsedFolders('folder-1'), 'ignored');
+  assert.equal(await applier.saveCollapsedFolders(null), 'ignored');
+});

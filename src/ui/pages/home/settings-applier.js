@@ -236,6 +236,36 @@ export function createSettingsApplier({
       }
     },
     /**
+     * Persists the collapsed folder ids without touching editor traits (no
+     * remount follows; the side panel already reflects the live toggle).
+     * @param {unknown} ids Array of collapsed folder ids.
+     * @returns {Promise<string>} 'applied', 'ignored' or 'failed'.
+     */
+    async saveCollapsedFolders(ids) {
+      if (!api || !Array.isArray(ids)) {
+        return 'ignored';
+      }
+      const cleaned = [...new Set(
+        ids
+          .filter((id) => typeof id === 'string')
+          .map((id) => id.trim())
+          .filter((id) => id.length > 0),
+      )];
+      try {
+        return await chainWrite(async () => {
+          const saved = await api.saveSettings({ collapsedFolders: cleaned });
+          if (!isLive()) {
+            return 'failed';
+          }
+          settings = saved;
+          return 'applied';
+        });
+      } catch (error) {
+        console.error('[parsi-settings-applier] collapsed folders save failed');
+        return 'failed';
+      }
+    },
+    /**
      * Starts watching the operating-system color scheme so a `device` theme
      * flips the editor when the system changes between light and dark.
      * @param {Function} onFlip Called on system flips while the theme is `device`.

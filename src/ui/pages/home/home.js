@@ -398,13 +398,14 @@ class ParsiPageHome extends PeyElement {
       }
       if (event.type === 'folder-toggle' && typeof event.detail?.id === 'string') {
         // Collapse state is ours (the panel remounts with every page
-        // render): toggling reports up, the page owns and re-sends it.
+        // render): toggling reports up, the page owns, re-sends and persists it.
         const id = event.detail.id;
         if (this.#folderCollapsed.has(id)) {
           this.#folderCollapsed.delete(id);
         } else {
           this.#folderCollapsed.add(id);
         }
+        void this.#prefs?.saveCollapsedFolders([...this.#folderCollapsed]);
         this.#requestEditor();
         return;
       }
@@ -1241,6 +1242,15 @@ class ParsiPageHome extends PeyElement {
     if (typeof storedSort === 'string' && FILES_SORT_MODES.includes(storedSort)) {
       this.#filesSort = storedSort;
     }
+    const storedCollapsed = this.#prefs?.getState().settings?.collapsedFolders;
+    if (Array.isArray(storedCollapsed)) {
+      this.#folderCollapsed = new Set(
+        storedCollapsed
+          .filter((id) => typeof id === 'string')
+          .map((id) => id.trim())
+          .filter((id) => id.length > 0),
+      );
+    }
     const result = await this.#docs?.ensureInitial() ?? { none: true };
     if (!this.isConnected) {
       return;
@@ -1429,6 +1439,19 @@ class ParsiPageHome extends PeyElement {
     const { confirmFolderDeleteId = null } = this.#docs?.getState() ?? {};
     if (confirmFolderDeleteId !== null) {
       const result = await this.#docs?.confirmFolderDelete();
+      if (result && Array.isArray(result.folders) && this.#folderCollapsed.size > 0) {
+        const alive = new Set(result.folders.map((folder) => folder.id));
+        let changed = false;
+        for (const id of [...this.#folderCollapsed]) {
+          if (!alive.has(id)) {
+            this.#folderCollapsed.delete(id);
+            changed = true;
+          }
+        }
+        if (changed) {
+          void this.#prefs?.saveCollapsedFolders([...this.#folderCollapsed]);
+        }
+      }
       this.#applyResult(result);
       return;
     }
