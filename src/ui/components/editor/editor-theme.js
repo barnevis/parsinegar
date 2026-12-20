@@ -34,12 +34,15 @@ const SEPIA_CURSOR = '#5f4b32';
 const SEPIA_HIGHLIGHT_BACKGROUND = '#fcd34d';
 const SEPIA_HIGHLIGHT_INK = '#5f4b32';
 
-// Translucent code washes calibrated over each scheme's `--pey-color-canvas`
-// to mirror `--pey-color-surface` (`#1f2530` dark, `#e8dcca` sepia) while
-// letting CodeMirror's `.cm-selectionLayer` shine through on the exact
-// selected span inside fenced blocks and inline chips.
-const DARK_CODE_WASH = 'rgba(148, 197, 255, 0.068)';
-const SEPIA_CODE_WASH = 'rgba(95, 75, 50, 0.105)';
+// Translucent code washes delivered through `--parsi-code-wash` on
+// `.cm-scroller` (avoiding same-selector ties with `live-preview.js`, where
+// the scheme tag mounts before the base tag). Each tint is calibrated over
+// its scheme's `--pey-color-canvas` so code blocks stay clearly distinct from
+// the page while still letting `.cm-selectionLayer` show through on the exact
+// selected span.
+const LIGHT_CODE_WASH = 'rgba(15, 23, 42, 0.075)';
+const DARK_CODE_WASH = 'rgba(148, 197, 255, 0.115)';
+const SEPIA_CODE_WASH = 'rgba(95, 75, 50, 0.16)';
 
 // Task-box border ink (task-list.js draws the square): the scheme's own text
 // color at reduced alpha — same hue, softer than pure text, never harsh white
@@ -110,8 +113,12 @@ export function editorColorScheme(colorScheme) {
       admonitionSchemeRules(scheme).map((rule) => [rule.selector, rule.declarations]),
     ),
   };
+  const codeWash = light ? LIGHT_CODE_WASH : dark ? DARK_CODE_WASH : SEPIA_CODE_WASH;
   return [
     EditorView.theme({
+      '& .cm-scroller': {
+        '--parsi-code-wash': codeWash,
+      },
       // Non-light schemes also take over text, selection and gutters; light
       // keeps the inherited defaults there as before.
       ...(!light && {
@@ -128,12 +135,6 @@ export function editorColorScheme(colorScheme) {
         },
         '& ::selection': {
           backgroundColor: dark ? DARK_SELECTION : SEPIA_SELECTION,
-        },
-        '& .parsi-code-line': {
-          backgroundColor: dark ? DARK_CODE_WASH : SEPIA_CODE_WASH,
-        },
-        '& .parsi-code': {
-          backgroundColor: dark ? DARK_CODE_WASH : SEPIA_CODE_WASH,
         },
         '& .cm-selectionBackground': {
           backgroundColor: `${dark ? DARK_SELECTION : SEPIA_SELECTION} !important`,

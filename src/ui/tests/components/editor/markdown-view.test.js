@@ -368,34 +368,31 @@ test('should_apply_sepia_selection_when_color_scheme_is_sepia', () => {
   }
 });
 
-test('should_keep_code_washes_translucent_when_color_scheme_is_dark', () => {
+test('should_set_translucent_code_wash_token_when_color_scheme_is_dark', () => {
   const host = document.createElement('div');
   const editor = createMarkdownView(host, { document: '`x`', colorScheme: 'dark' });
   try {
-    assert.ok(hasRule('.parsi-code-line', 'background-color', 'rgba(148, 197, 255'));
-    assert.ok(hasRule('.parsi-code', 'background-color', 'rgba(148, 197, 255'));
+    assert.ok(hasRule('.cm-scroller', '--parsi-code-wash', 'rgba(148, 197, 255'));
   } finally {
     editor.destroy();
   }
 });
 
-test('should_keep_code_washes_translucent_when_color_scheme_is_sepia', () => {
+test('should_set_translucent_code_wash_token_when_color_scheme_is_sepia', () => {
   const host = document.createElement('div');
   const editor = createMarkdownView(host, { document: '`x`', colorScheme: 'sepia' });
   try {
-    assert.ok(hasRule('.parsi-code-line', 'background-color', 'rgba(95, 75, 50'));
-    assert.ok(hasRule('.parsi-code', 'background-color', 'rgba(95, 75, 50'));
+    assert.ok(hasRule('.cm-scroller', '--parsi-code-wash', 'rgba(95, 75, 50'));
   } finally {
     editor.destroy();
   }
 });
 
-test('should_keep_code_washes_translucent_when_color_scheme_is_light', () => {
+test('should_set_translucent_code_wash_token_when_color_scheme_is_light', () => {
   const host = document.createElement('div');
   const editor = createMarkdownView(host, { document: '`x`' });
   try {
-    assert.ok(hasRule('.parsi-code-line', 'background-color', 'rgba(15, 23, 42'));
-    assert.ok(hasRule('.parsi-code', 'background-color', 'rgba(15, 23, 42'));
+    assert.ok(hasRule('.cm-scroller', '--parsi-code-wash', 'rgba(15, 23, 42'));
   } finally {
     editor.destroy();
   }

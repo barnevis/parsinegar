@@ -86,10 +86,10 @@ const livePreviewTheme = EditorView.theme({
   '& .parsi-list-marker': { color: 'var(--pey-color-text-muted, #6b6b78)', fontWeight: '700' },
   // Translucent code washes sit over CodeMirror's `.cm-selectionLayer`
   // (`z-index: -1`), so `.cm-selectionBackground` shows through on the exact
-  // selected span (partial inline or multi-line) while unselected code keeps
-  // its surface tint matching `--pey-color-surface`. Dark and sepia override
-  // the wash literals in `editor-theme.js`.
-  '& .parsi-code-line': { backgroundColor: 'rgba(15, 23, 42, 0.04)', fontFamily: MONO_FONT },
+  // selected span (partial inline or multi-line). Per-scheme wash values come
+  // from `--parsi-code-wash` on `.cm-scroller` in `editor-theme.js` (no
+  // same-selector tie that could lose to base theme order).
+  '& .parsi-code-line': { backgroundColor: 'var(--parsi-code-wash, rgba(15, 23, 42, 0.075))', fontFamily: MONO_FONT },
   '& .cm-line.parsi-code-line.parsi-code-first': { borderTopLeftRadius: '8px', borderTopRightRadius: '8px', textAlign: 'left' },
   '& .cm-line.parsi-code-line.parsi-code-last': { borderBottomLeftRadius: '8px', borderBottomRightRadius: '8px' },
   '& .parsi-em': { fontStyle: 'italic' },
@@ -98,7 +98,7 @@ const livePreviewTheme = EditorView.theme({
   '& .parsi-link': { color: 'var(--pey-color-accent, #5eead4)', textDecoration: 'underline' },
   '& .parsi-code': {
     fontFamily: MONO_FONT,
-    backgroundColor: 'rgba(15, 23, 42, 0.04)',
+    backgroundColor: 'var(--parsi-code-wash, rgba(15, 23, 42, 0.075))',
     borderRadius: '4px',
     paddingInline: '0.25em',
   },
