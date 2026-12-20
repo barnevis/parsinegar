@@ -102,6 +102,14 @@ const livePreviewTheme = EditorView.theme({
     borderRadius: '4px',
     paddingInline: '0.25em',
   },
+  // Unparsed fenced blocks (` ```text `, bare ` ``` `, unknown info) emit
+  // `tags.monospace` (`parsi-code`) from lezer-markdown; reset the inline chip
+  // box inside `.parsi-code-line` so plain fenced blocks match highlighted ones.
+  '& .cm-line.parsi-code-line .parsi-code': {
+    backgroundColor: 'transparent',
+    borderRadius: '0',
+    paddingInline: '0',
+  },
 });
 
 export const LIST_PATTERN = /^[ \t]*(?:([*+-])|([0-9\u06F0-\u06F9]+)[.)])\s+/;

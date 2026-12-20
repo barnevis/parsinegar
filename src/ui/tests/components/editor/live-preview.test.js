@@ -348,6 +348,29 @@ test('should_not_paint_whole_code_line_or_chip_when_part_is_selected', () => {
   }
 });
 
+test('should_strip_inline_chip_box_inside_fenced_code_lines_when_themed', () => {
+  const mounted = createEditor('```text\nfix: sample\n```');
+  try {
+    const findRule = (fragment, prop, expected) => {
+      for (const sheet of document.styleSheets) {
+        let rules = [];
+        try { rules = [...sheet.cssRules]; } catch { continue; }
+        for (const rule of rules) {
+          if (rule.selectorText?.includes(fragment) && rule.style?.getPropertyValue(prop)?.includes(expected)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+    assert.ok(findRule('.parsi-code-line .parsi-code', 'background-color', 'transparent'), 'expected transparent background override');
+    assert.ok(findRule('.parsi-code-line .parsi-code', 'border-radius', '0'), 'expected zero border-radius override');
+    assert.ok(findRule('.parsi-code-line .parsi-code', 'padding-inline', '0'), 'expected zero padding override');
+  } finally {
+    destroy(mounted);
+  }
+});
+
 test('should_detect_bare_link_urls_when_classified', () => {
   const treeOf = (text) => {
     const state = EditorState.create({ doc: text, extensions: [markdown({ base: markdownLanguage })] });
