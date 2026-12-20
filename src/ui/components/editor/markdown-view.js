@@ -252,7 +252,7 @@ export function createMarkdownView(host, options = {}) {
           // Plain Enter continues the list, task or quote under the cursor;
           // anything unhandled (including IME composition commits) falls
           // through to the default newline.
-          if (event.code === 'Enter'
+          if ((event.code === 'Enter' || event.code === 'NumpadEnter')
             && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
             && !event.isComposing
             && continueList(editorView)) {

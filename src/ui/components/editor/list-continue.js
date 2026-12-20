@@ -90,6 +90,7 @@ export function continueList(view) {
       changes: { from: line.from, to: line.to, insert: '' },
       selection: EditorSelection.cursor(line.from),
       scrollIntoView: true,
+      userEvent: 'delete',
     });
     return true;
   }
@@ -99,18 +100,28 @@ export function continueList(view) {
       changes: { from: line.from, to: line.to, insert: '' },
       selection: EditorSelection.cursor(line.from),
       scrollIntoView: true,
+      userEvent: 'delete',
     });
     return true;
   }
   match = TASK_CONTENT_PATTERN.exec(text);
   if (match) {
-    // The box always reopens unchecked; an ordered task marker is kept
-    // as-is (Markdown renders consecutive `1.` items numbered anyway).
-    const prefix = `\n${match[1]}${match[2]} [ ] `;
+    // The box always reopens unchecked; ordered task markers increment and
+    // resequence the surrounding ordered block through the filter.
+    const orderedTask = /^([0-9\u06F0-\u06F9]+)([.)])$/.exec(match[2]);
+    let marker = match[2];
+    if (orderedTask) {
+      const digits = parseDigits(orderedTask[1]);
+      if (digits) {
+        marker = `${formatDigits(digits.value + 1, digits.fa)}${orderedTask[2]}`;
+      }
+    }
+    const prefix = `\n${match[1]}${marker} [ ] `;
     view.dispatch({
       changes: { from: selection.from, insert: prefix },
       selection: EditorSelection.cursor(selection.from + prefix.length),
       scrollIntoView: true,
+      userEvent: 'input',
     });
     return true;
   }
@@ -121,6 +132,7 @@ export function continueList(view) {
       changes: { from: selection.from, insert: prefix },
       selection: EditorSelection.cursor(selection.from + prefix.length),
       scrollIntoView: true,
+      userEvent: 'input',
     });
     return true;
   }
@@ -135,6 +147,7 @@ export function continueList(view) {
       changes: { from: selection.from, insert: prefix },
       selection: EditorSelection.cursor(selection.from + prefix.length),
       scrollIntoView: true,
+      userEvent: 'input',
     });
     return true;
   }
@@ -144,6 +157,7 @@ export function continueList(view) {
       changes: { from: selection.from, insert: prefix },
       selection: EditorSelection.cursor(selection.from + prefix.length),
       scrollIntoView: true,
+      userEvent: 'input',
     });
     return true;
   }

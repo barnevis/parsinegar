@@ -555,3 +555,93 @@ test('should_undo_move_and_resequence_in_one_step', () => {
     mounted.host.remove();
   }
 });
+
+function pressEnterAtEnd(mounted, lineNumber, code = 'Enter') {
+  const view = EditorView.findFromDOM(mounted.host.querySelector('.cm-content'));
+  view.dispatch({ selection: EditorSelection.cursor(view.state.doc.line(lineNumber).to) });
+  press(mounted.host, { key: 'Enter', code });
+}
+
+test('should_resequence_whole_ordered_list_when_enter_inserts_in_middle', () => {
+  const original = '1. یک\n2. دو\n3. سه\n4. چهار\n5. پنج';
+  const mounted = createWired(original);
+  try {
+    pressEnterAtEnd(mounted, 3);
+    assert.equal(mounted.editor.getValue(), '1. یک\n2. دو\n3. سه\n4. \n5. چهار\n6. پنج');
+    mounted.editor.undo();
+    assert.equal(mounted.editor.getValue(), original);
+  } finally {
+    mounted.editor.destroy();
+    mounted.host.remove();
+  }
+});
+
+test('should_resequence_persian_digits_when_enter_inserts_in_middle', () => {
+  const original = '۱. یک\n۲. دو\n۳. سه\n۴. چهار';
+  const mounted = createWired(original);
+  try {
+    pressEnterAtEnd(mounted, 2, 'NumpadEnter');
+    assert.equal(mounted.editor.getValue(), '۱. یک\n۲. دو\n۳. \n۴. سه\n۵. چهار');
+    mounted.editor.undo();
+    assert.equal(mounted.editor.getValue(), original);
+  } finally {
+    mounted.editor.destroy();
+    mounted.host.remove();
+  }
+});
+
+test('should_resequence_ordered_task_list_when_enter_inserts_in_middle', () => {
+  const mounted = createWired('1. [ ] یک\n2. [x] دو\n3. [ ] سه');
+  try {
+    pressEnterAtEnd(mounted, 2);
+    assert.equal(mounted.editor.getValue(), '1. [ ] یک\n2. [x] دو\n3. [ ] \n4. [ ] سه');
+  } finally {
+    mounted.editor.destroy();
+    mounted.host.remove();
+  }
+});
+
+test('should_resequence_nested_ordered_list_when_enter_inserts_in_middle', () => {
+  const first = createWired('1. الف\n2. ب\n\t1. زیر۱\n\t2. زیر۲\n3. ج');
+  try {
+    pressEnterAtEnd(first, 1);
+    assert.equal(first.editor.getValue(), '1. الف\n2. \n3. ب\n\t1. زیر۱\n\t2. زیر۲\n4. ج');
+  } finally {
+    first.editor.destroy();
+    first.host.remove();
+  }
+  const second = createWired('1. الف\n2. ب\n\t1. زیر۱\n\t2. زیر۲\n3. ج');
+  try {
+    pressEnterAtEnd(second, 2);
+    assert.equal(second.editor.getValue(), '1. الف\n2. ب\n3. \n\t1. زیر۱\n\t2. زیر۲\n4. ج');
+  } finally {
+    second.editor.destroy();
+    second.host.remove();
+  }
+});
+
+test('should_keep_numbers_ordered_across_enter_and_alt_arrow_moves', () => {
+  const mounted = createWired('1. الف\n2. ب\n3. ج\n4. د');
+  try {
+    pressEnterAtEnd(mounted, 2);
+    assert.equal(mounted.editor.getValue(), '1. الف\n2. ب\n3. \n4. ج\n5. د');
+    assert.equal(moveLine(mounted, 3, 'up'), '1. الف\n2. \n3. ب\n4. ج\n5. د');
+    assert.equal(moveLine(mounted, 2, 'down'), '1. الف\n2. ب\n3. \n4. ج\n5. د');
+    assert.equal(moveLine(mounted, 3, 'down'), '1. الف\n2. ب\n3. ج\n4. \n5. د');
+    assert.equal(moveLine(mounted, 2, 'up'), '1. ب\n2. الف\n3. ج\n4. \n5. د');
+  } finally {
+    mounted.editor.destroy();
+    mounted.host.remove();
+  }
+});
+
+test('should_resequence_nested_subitems_when_moving_item_with_alt_arrow', () => {
+  const mounted = createWired('1. الف\n\t1. زیر۱\n\t2. زیر۲\n2. ب\n3. ج');
+  try {
+    assert.equal(moveLine(mounted, 4, 'up'), '1. الف\n\t1. زیر۱\n2. ب\n\t1. زیر۲\n3. ج');
+    assert.equal(moveLine(mounted, 1, 'down'), '\t1. زیر۱\n1. الف\n2. ب\n\t1. زیر۲\n3. ج');
+  } finally {
+    mounted.editor.destroy();
+    mounted.host.remove();
+  }
+});
