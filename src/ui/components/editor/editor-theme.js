@@ -34,6 +34,13 @@ const SEPIA_CURSOR = '#5f4b32';
 const SEPIA_HIGHLIGHT_BACKGROUND = '#fcd34d';
 const SEPIA_HIGHLIGHT_INK = '#5f4b32';
 
+// Translucent code washes calibrated over each scheme's `--pey-color-canvas`
+// to mirror `--pey-color-surface` (`#1f2530` dark, `#e8dcca` sepia) while
+// letting CodeMirror's `.cm-selectionLayer` shine through on the exact
+// selected span inside fenced blocks and inline chips.
+const DARK_CODE_WASH = 'rgba(148, 197, 255, 0.068)';
+const SEPIA_CODE_WASH = 'rgba(95, 75, 50, 0.105)';
+
 // Task-box border ink (task-list.js draws the square): the scheme's own text
 // color at reduced alpha — same hue, softer than pure text, never harsh white
 // or black on any scheme. A completed box fills with the accent token; the
@@ -122,17 +129,11 @@ export function editorColorScheme(colorScheme) {
         '& ::selection': {
           backgroundColor: dark ? DARK_SELECTION : SEPIA_SELECTION,
         },
-        // Same opaque-background fix as the `Highlight` rules in
-        // `live-preview.js`, but with the scheme literals so selected code
-        // matches the surrounding selected text exactly.
-        '& .cm-line .parsi-code .parsi-selected': {
-          backgroundColor: dark ? DARK_SELECTION : SEPIA_SELECTION,
+        '& .parsi-code-line': {
+          backgroundColor: dark ? DARK_CODE_WASH : SEPIA_CODE_WASH,
         },
-        '& .cm-line .parsi-selected .parsi-code': {
-          backgroundColor: dark ? DARK_SELECTION : SEPIA_SELECTION,
-        },
-        '& .cm-line.parsi-code-line.parsi-selected': {
-          backgroundColor: dark ? DARK_SELECTION : SEPIA_SELECTION,
+        '& .parsi-code': {
+          backgroundColor: dark ? DARK_CODE_WASH : SEPIA_CODE_WASH,
         },
         '& .cm-selectionBackground': {
           backgroundColor: `${dark ? DARK_SELECTION : SEPIA_SELECTION} !important`,

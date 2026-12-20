@@ -84,7 +84,12 @@ const livePreviewTheme = EditorView.theme({
   },
   '& .parsi-list-line': { paddingInlineStart: '1em' },
   '& .parsi-list-marker': { color: 'var(--pey-color-text-muted, #6b6b78)', fontWeight: '700' },
-  '& .parsi-code-line': { backgroundColor: 'var(--pey-color-surface, #f1f1f4)', fontFamily: MONO_FONT },
+  // Translucent code washes sit over CodeMirror's `.cm-selectionLayer`
+  // (`z-index: -1`), so `.cm-selectionBackground` shows through on the exact
+  // selected span (partial inline or multi-line) while unselected code keeps
+  // its surface tint matching `--pey-color-surface`. Dark and sepia override
+  // the wash literals in `editor-theme.js`.
+  '& .parsi-code-line': { backgroundColor: 'rgba(15, 23, 42, 0.04)', fontFamily: MONO_FONT },
   '& .cm-line.parsi-code-line.parsi-code-first': { borderTopLeftRadius: '8px', borderTopRightRadius: '8px', textAlign: 'left' },
   '& .cm-line.parsi-code-line.parsi-code-last': { borderBottomLeftRadius: '8px', borderBottomRightRadius: '8px' },
   '& .parsi-em': { fontStyle: 'italic' },
@@ -93,30 +98,9 @@ const livePreviewTheme = EditorView.theme({
   '& .parsi-link': { color: 'var(--pey-color-accent, #5eead4)', textDecoration: 'underline' },
   '& .parsi-code': {
     fontFamily: MONO_FONT,
-    backgroundColor: 'var(--pey-color-surface, #f1f1f4)',
+    backgroundColor: 'rgba(15, 23, 42, 0.04)',
     borderRadius: '4px',
     paddingInline: '0.25em',
-  },
-  // Opaque code backgrounds (chips and fence lines) paint over CodeMirror's
-  // own selection layer, so selected code would keep its background and look
-  // unselected. The `parsi-selected` decoration below swaps the span's own
-  // background for the selection color instead (an element background always
-  // wins, which is exactly what caused the bug). Mark decorations nest as
-  // their own element inside (or around) the syntax span, so both nesting
-  // directions are covered. `Highlight` tracks the platform selection color,
-  // which is what plain text shows in the light scheme; dark and sepia
-  // override it with their literals in `editor-theme.js` (which loads after
-  // this theme, so it wins there).
-  // NOTE: one selector per key — comma selectors with `&` never make it
-  // into the injected stylesheet.
-  '& .cm-line .parsi-code .parsi-selected': {
-    backgroundColor: 'Highlight',
-  },
-  '& .cm-line .parsi-selected .parsi-code': {
-    backgroundColor: 'Highlight',
-  },
-  '& .cm-line.parsi-code-line.parsi-selected': {
-    backgroundColor: 'Highlight',
   },
 });
 
@@ -181,29 +165,13 @@ class ListMarkerWidget extends WidgetType {
 }
 
 /**
- * Checks whether any non-collapsed selection range touches `from`..`to`
- * (boundaries inclusive, mirroring `rangesOverlap`). Collapsed cursors never
- * touch: standing in code keeps the chip, only a real selection paints it.
- * @param {object} selection Editor selection state (`ranges` of `{from, to, empty}`).
- * @param {number} from Range start.
- * @param {number} to Range end.
- * @returns {boolean} True on any non-empty overlap.
- */
-export function selectionTouches(selection, from, to) {
-  return selection.ranges.some((range) => !range.empty && range.from <= to && range.to >= from);
-}
-
-/**
  * Builds line decorations (quote/list/code-fence lines) for visible ranges.
- * Fence parity is resolved by scanning from the document start. Fence lines
- * touched by a selection also carry `parsi-selected`, so their opaque
- * background swaps for the selection color (see the theme rule).
+ * Fence parity is resolved by scanning from the document start.
  * @param {object} view Active editor view.
  * @returns {object} Decoration set.
  */
 function buildLineDecorations(view) {
   const builder = [];
-  const { selection } = view.state;
   let inFence = false;
   let fenceCheckedUntil = 1;
   for (const { from, to } of view.visibleRanges) {
@@ -221,19 +189,17 @@ function buildLineDecorations(view) {
         // the top, the closer the bottom. Content lines stay square so the
         // strip reads continuous.
         const opener = !inFence;
-        const touched = selectionTouches(selection, line.from, line.to);
         const edge = opener ? ' parsi-code-first' : ' parsi-code-last';
         builder.push(Decoration.line({
-          class: touched ? `parsi-code-line parsi-selected${edge}` : `parsi-code-line${edge}`,
+          class: `parsi-code-line${edge}`,
         }).range(line.from));
         inFence = !inFence;
       } else if (inFence) {
-        const touched = selectionTouches(selection, line.from, line.to);
         // Unclosed tails have no closer: the last document line rounds the
         // bottom instead.
         const tail = line.number === view.state.doc.lines ? ' parsi-code-last' : '';
         builder.push(Decoration.line({
-          class: touched ? `parsi-code-line parsi-selected${tail}` : `parsi-code-line${tail}`,
+          class: `parsi-code-line${tail}`,
         }).range(line.from));
       } else if (QUOTE_PATTERN.test(line.text)) {
         builder.push(Decoration.line({ class: 'parsi-quote-line' }).range(line.from));
@@ -326,59 +292,8 @@ const lineDecorationPlugin = ViewPlugin.fromClass(
     }
 
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged) {
         this.decorations = buildLineDecorations(update.view);
-      }
-    }
-  },
-  { decorations: (value) => value.decorations },
-);
-
-const CODE_SPAN_PATTERN = /\bparsi-code\b/;
-
-/**
- * Paints selected inline code chips with the selection color. The chip's
- * opaque background covers CodeMirror's own selection layer, so without
- * this the chip would keep its background under a selection and look
- * unselected (while still copying). Only non-collapsed selections paint;
- * a cursor merely standing in code keeps the chip.
- * @param {object} view Active editor view.
- * @returns {object} Decoration set.
- */
-function buildSelectionMarks(view) {
-  const { selection } = view.state;
-  const builder = [];
-  if (selection.ranges.every((range) => range.empty)) {
-    return Decoration.set(builder);
-  }
-  // Same forced parse as mark-reveal: the first paint must already cover.
-  ensureSyntaxTree(view.state, view.state.doc.length);
-  const tree = syntaxTree(view.state);
-  if (!tree) {
-    return Decoration.set(builder);
-  }
-  for (const { from, to } of view.visibleRanges) {
-    highlightTree(tree, persianHighlight, (rangeFrom, rangeTo, classes) => {
-      if (!CODE_SPAN_PATTERN.test(classes)) {
-        return;
-      }
-      if (selectionTouches(selection, rangeFrom, rangeTo)) {
-        builder.push(Decoration.mark({ class: 'parsi-selected' }).range(rangeFrom, rangeTo));
-      }
-    }, from, to);
-  }
-  return Decoration.set(builder);
-}
-
-const selectionPaintPlugin = ViewPlugin.fromClass(
-  class {
-    constructor(view) {
-      this.decorations = buildSelectionMarks(view);
-    }
-
-    update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
-        this.decorations = buildSelectionMarks(update.view);
       }
     }
   },
@@ -687,7 +602,6 @@ export function livePreviewExtensions() {
     lineDecorationPlugin,
     markerDecorationPlugin,
     markRevealPlugin,
-    selectionPaintPlugin,
     emptyMarkerAssocFilter,
   ];
 }

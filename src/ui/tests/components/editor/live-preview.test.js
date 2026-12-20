@@ -5,8 +5,9 @@ import test from 'node:test';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { EditorView } from 'codemirror';
 import { createMarkdownView } from '../../../components/editor/markdown-view.js';
-import { buildMarkRevealDecorations, collectExtendedMarkRanges, collectInlineContainers, isBareLinkUrl, isParkedOnEmptyMarker, selectionTouches } from '../../../components/editor/live-preview.js';
+import { buildMarkRevealDecorations, collectExtendedMarkRanges, collectInlineContainers, isBareLinkUrl, isParkedOnEmptyMarker } from '../../../components/editor/live-preview.js';
 
 function createEditor(documentText) {
   const host = document.createElement('div');
@@ -331,36 +332,17 @@ test('should_reveal_atx_marks_when_cursor_is_on_heading', () => {
   }
 });
 
-test('should_touch_ranges_when_selection_overlaps', () => {
-  const spanned = { ranges: [{ from: 2, to: 8, empty: false }] };
-  assert.equal(selectionTouches(spanned, 0, 5), true);
-  assert.equal(selectionTouches(spanned, 8, 12), true);
-  assert.equal(selectionTouches(spanned, 9, 12), false);
-  assert.equal(selectionTouches(spanned, 0, 1), false);
-});
-
-test('should_ignore_collapsed_cursors_when_touching', () => {
-  const cursor = { ranges: [{ from: 5, to: 5, empty: true }] };
-  assert.equal(selectionTouches(cursor, 0, 10), false);
-});
-
-test('should_keep_code_unpainted_when_cursor_is_collapsed', () => {
-  // Pristine cursor is collapsed: the chip renders, but nothing paints.
-  const mounted = createEditor('متن `کد`');
+test('should_not_paint_whole_code_line_or_chip_when_part_is_selected', () => {
+  const text = 'متن `const foo = bar` کد\n\n```\nconst message = "hello";\n```';
+  const mounted = createEditor(text);
   try {
-    assert.ok(mounted.host.querySelector('.parsi-code'), 'expected the chip');
-    assert.equal(mounted.host.querySelectorAll('.parsi-selected').length, 0);
-  } finally {
-    destroy(mounted);
-  }
-});
-
-test('should_keep_fence_line_unpainted_when_cursor_is_collapsed', () => {
-  const mounted = createEditor('```\ncode\n```');
-  try {
-    const line = mounted.host.querySelector('.cm-line.parsi-code-line');
-    assert.ok(line, 'expected the fence line');
-    assert.ok(!line.classList.contains('parsi-selected'), 'expected no paint');
+    const view = EditorView.findFromDOM(mounted.host.querySelector('.cm-content'));
+    const codeStart = text.indexOf('foo');
+    view.dispatch({ selection: EditorSelection.range(codeStart, codeStart + 3) });
+    assert.equal(mounted.host.querySelectorAll('.parsi-selected').length, 0, 'expected no whole-chip or whole-line selection override');
+    const blockStart = text.indexOf('hello');
+    view.dispatch({ selection: EditorSelection.range(blockStart, blockStart + 5) });
+    assert.equal(mounted.host.querySelectorAll('.parsi-selected').length, 0, 'expected no whole-line override on partial code block selection');
   } finally {
     destroy(mounted);
   }
