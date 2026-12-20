@@ -36,22 +36,25 @@ function homeTarget(state, head) {
 }
 
 /**
- * The list-aware Home command. Each selection range cycles independently:
- * head to the item's text start, or to the line start when already there.
- * The anchor stays put, so an active selection stretches toward the target
- * exactly like the stock cursorLineStart.
+ * The list-aware Home command. Each selection range cycles independently and
+ * collapses to a single cursor at the target (item text start, or line start
+ * when already there), matching stock cursorLineStart.
  * @param {object} view Active editor view.
- * @returns {boolean} True when any head moved.
+ * @returns {boolean} True when the selection changed.
  */
 export function listHomeCursor(view) {
-  const selection = view.state.selection;
+  const { state, dispatch } = view;
+  const selection = state.selection;
   const ranges = selection.ranges.map((range) => {
-    const target = homeTarget(view.state, range.head);
-    return target === range.head ? range : EditorSelection.range(range.anchor, target);
+    const line = state.doc.lineAt(range.head);
+    const target = homeTarget(state, range.head);
+    const assoc = target === line.from || target === line.to ? 1 : -1;
+    return EditorSelection.cursor(target, assoc);
   });
-  if (ranges.every((range, index) => range === selection.ranges[index])) {
+  const next = EditorSelection.create(ranges, selection.mainIndex);
+  if (next.eq(selection)) {
     return false;
   }
-  view.dispatch({ selection: EditorSelection.create(ranges) });
+  dispatch(state.update({ selection: next, scrollIntoView: true, userEvent: 'select' }));
   return true;
 }

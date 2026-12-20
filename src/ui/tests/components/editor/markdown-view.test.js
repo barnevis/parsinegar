@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { EditorView } from 'codemirror';
+import { EditorSelection } from '@codemirror/state';
 import { createMarkdownView } from '../../../components/editor/markdown-view.js';
 import SAMPLE_DOCUMENT from '../../../sample-document.js';
 
@@ -700,16 +701,33 @@ test('should_jump_to_line_edges_when_home_end_are_pressed', () => {
   const editor = createMarkdownView(host, { document: text });
   try {
     const content = host.querySelector('.cm-content');
-    const head = () => EditorView.findFromDOM(content).state.selection.main.head;
-    const press = (key) => content.dispatchEvent(
-      new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }),
+    const view = EditorView.findFromDOM(content);
+    const main = () => view.state.selection.main;
+    const middle = Math.floor(text.length / 2);
+    view.dispatch({ selection: EditorSelection.cursor(middle) });
+    const press = (key, shiftKey = false) => content.dispatchEvent(
+      new KeyboardEvent('keydown', { key, code: key, shiftKey, bubbles: true, cancelable: true }),
     );
     press('End');
-    assert.equal(head(), text.length);
+    assert.equal(main().head, text.length);
+    assert.equal(main().anchor, text.length);
+    assert.equal(main().empty, true);
     press('Home');
-    assert.equal(head(), 0);
+    assert.equal(main().head, 0);
+    assert.equal(main().anchor, 0);
+    assert.equal(main().empty, true);
     press('Home');
-    assert.equal(head(), 0);
+    assert.equal(main().head, 0);
+    assert.equal(main().anchor, 0);
+    assert.equal(main().empty, true);
+    press('End', true);
+    assert.equal(main().anchor, 0);
+    assert.equal(main().head, text.length);
+    assert.equal(main().empty, false);
+    press('Home');
+    assert.equal(main().head, 0);
+    assert.equal(main().anchor, 0);
+    assert.equal(main().empty, true);
   } finally {
     editor.destroy();
     host.remove();
