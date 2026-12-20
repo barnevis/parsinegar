@@ -163,6 +163,29 @@ export function createMarkdownView(host, options = {}) {
     EditorState.readOnly.of(locked),
   ];
   const isLocked = () => !view.state.facet(EditorView.editable);
+  // Source mode ("نمایش نشانه‌ها") detaches every live-preview mark-hider and
+  // block widget inside one compartment so toggling never remounts the editor
+  // and undo history, scroll, search, direction, and raw code highlighting stay
+  // intact.
+  let sourceMode = options.sourceMode === true;
+  const previewCompartment = new Compartment();
+  const previewExtensions = (rawSource) => (rawSource === true
+    ? []
+    : [
+      ...livePreviewExtensions(),
+      ...admonitionViewExtensions(),
+      ...poemViewExtensions(),
+      ...imageViewExtensions(),
+      ...linkFollowExtensions(),
+      ...tableViewExtensions({ assetBaseUrl: options.assetBaseUrl ?? null }),
+      ...listFoldExtensions(),
+      ...listHangExtensions(),
+      ...taskListExtensions(),
+      ...textHighlightExtensions(),
+      ...codeCopyExtensions({ t: options.t, assetBaseUrl: options.assetBaseUrl ?? null }),
+      ...codeFenceExtensions(),
+      ...hrViewExtensions(),
+    ]);
 
   const view = new EditorView({
     parent: host,
@@ -181,25 +204,13 @@ export function createMarkdownView(host, options = {}) {
       // never opens, so only the highlighter and its base theme load here —
       // our own match colors below always win over the base theme.
       search(),
-      ...livePreviewExtensions(),
+      previewCompartment.of(previewExtensions(sourceMode)),
       // Resequences ordered blocks touched by user typing (adding or
       // removing lines); programmatic and undo transactions carry no
       // matching userEvent, so they never refire it.
       listResequenceExtension(),
-      ...admonitionViewExtensions(),
-      ...poemViewExtensions(),
-      ...imageViewExtensions(),
-      ...linkFollowExtensions(),
-      ...tableViewExtensions({ assetBaseUrl: options.assetBaseUrl ?? null }),
-       ...listFoldExtensions(),
-       ...listHangExtensions(),
-       ...indentNormalizeExtensions(),
-       ...taskListExtensions(),
-      ...textHighlightExtensions(),
+      ...indentNormalizeExtensions(),
       ...codeHighlightExtensions(),
-      ...codeCopyExtensions({ t: options.t, assetBaseUrl: options.assetBaseUrl ?? null }),
-      ...codeFenceExtensions(),
-      ...hrViewExtensions(),
       ...lineDirectionExtensions(baseDirection, forcedDirection),
       // Tab indents (Shift+Tab outdents); Alt+Arrow line moving already
       // arrives through the default keymap in minimalSetup. Ordered list
@@ -629,6 +640,32 @@ export function createMarkdownView(host, options = {}) {
      */
     isReadOnly() {
       return destroyed || isLocked();
+    },
+    /**
+     * Switches between live preview and raw Markdown source mode without
+     * remounting (undo history and document text survive). No-op after destroy.
+     * @param {boolean} enabled True reveals all Markdown marks, false restores live preview.
+     * @returns {void}
+     */
+    setSourceMode(enabled) {
+      if (destroyed) {
+        return;
+      }
+      const next = enabled === true;
+      if (next === sourceMode) {
+        return;
+      }
+      sourceMode = next;
+      view.dispatch({
+        effects: previewCompartment.reconfigure(previewExtensions(sourceMode)),
+      });
+    },
+    /**
+     * Reports whether raw Markdown source mode is active (false when destroyed).
+     * @returns {boolean} True when all Markdown marks are shown.
+     */
+    isSourceMode() {
+      return !destroyed && sourceMode;
     },
     /**
      * Destroys the view and releases its listeners. Keeps the last text.

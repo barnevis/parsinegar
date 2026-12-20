@@ -118,6 +118,7 @@
   align-items: center;
 }
 [part="mode"] {
+  position: relative;
   margin-inline-start: auto;
   display: flex;
   align-items: center;
@@ -146,6 +147,63 @@
 [part="mode-toggle"][disabled] {
   opacity: 0.45;
   cursor: default;
+}
+/* Mode selector menu: anchors to the inline-end edge of the outer button
+ * (left edge in RTL, right edge in LTR) so it always opens inside the viewport. */
+[part="mode-dropdown"] {
+  position: absolute;
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline-end: 0;
+  z-index: 10;
+  min-inline-size: 11rem;
+  padding: 0.35rem;
+  border: 1px solid var(--pey-color-border, #e2e2e8);
+  border-radius: 10px;
+  background-color: var(--pey-color-canvas, #ffffff);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.1);
+}
+[part="mode-dropdown"][hidden] {
+  display: none;
+}
+[part="mode-option"] {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: 100%;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  padding: 0.45rem 0.6rem;
+  cursor: pointer;
+  color: inherit;
+  text-align: start;
+}
+[part="mode-option"]:hover {
+  background-color: var(--pey-color-surface, #f1f1f5);
+}
+[part="mode-option"][aria-checked="true"] {
+  font-weight: 700;
+  background-color: rgb(94 234 212 / 0.14);
+  background-color: color-mix(in srgb, var(--pey-color-accent, #0f766e) 16%, transparent);
+}
+[part="mode-option"] svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+  opacity: 0.85;
+}
+[part="mode-option-label"] {
+  flex: 1;
+}
+[part="mode-check"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+  color: var(--pey-color-accent, #0f766e);
 }
 [part="search-toggle"] {
   font: inherit;
@@ -257,6 +315,7 @@
   background-color: var(--pey-color-surface, #f1f1f5);
 }
 [part="mode-toggle"]:focus-visible,
+[part="mode-option"]:focus-visible,
 [part="search-toggle"]:focus-visible,
 [part="download-toggle"]:focus-visible,
 [part="download-option"]:focus-visible,
@@ -377,4 +436,10 @@
 [part="menubar"] [data-tooltip]:not([data-tooltip=""]):hover::after,
 [part="menubar"] [data-tooltip]:not([data-tooltip=""]):focus-visible::after {
   display: block;
+}
+/* Hide the hover bubble while the button's own dropdown is open directly
+ * beneath it so the tooltip never overlaps the menu options. */
+[part="menubar"] [data-tooltip]:has(+ [part="mode-dropdown"]:not([hidden]))::after,
+[part="menubar"] [data-tooltip]:has(+ [part="download-dropdown"]:not([hidden]))::after {
+  display: none;
 }

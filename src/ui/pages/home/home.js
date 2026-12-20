@@ -96,6 +96,7 @@ class ParsiPageHome extends PeyElement {
   #folderCollapsed = new Set();
   #bottomOpen = true;
   #fullscreen = false;
+  #sourceMode = false;
   #renderObserver = null;
   #editorHost = null;
   #menuEl = null;
@@ -690,10 +691,13 @@ class ParsiPageHome extends PeyElement {
           return;
         }
         case 'read-mode':
-          await this.#setLockState(true);
+          await this.#setViewMode('read');
           return;
         case 'write-mode':
-          await this.#setLockState(false);
+          await this.#setViewMode('write');
+          return;
+        case 'source-mode':
+          await this.#setViewMode('source');
           return;
         case 'delete-document':
           if (this.#docs?.armDelete()) {
@@ -977,6 +981,7 @@ class ParsiPageHome extends PeyElement {
     this.#builtIn = opened;
     this.#editor.setDocument(opened.content);
     this.#editor.setReadOnly(true);
+    this.#editor.setSourceMode(false);
     this.#refreshChrome();
   }
 
@@ -993,6 +998,7 @@ class ParsiPageHome extends PeyElement {
     if (this.#editor) {
       this.#editor.setDocument(this.#docs?.getDraft() ?? SAMPLE_DOCUMENT);
       this.#editor.setReadOnly(this.#currentLocked());
+      this.#editor.setSourceMode(this.#sourceMode);
     }
     this.#refreshChrome();
   }
@@ -1019,7 +1025,48 @@ class ParsiPageHome extends PeyElement {
     if (!currentId) {
       return;
     }
+    if (this.#sourceMode) {
+      await this.#setViewMode('read');
+      return;
+    }
     await this.#setLockState(!this.#currentLocked());
+  }
+
+  /**
+   * Switches among the three editor view modes ('write', 'read', 'source')
+   * without remounting the editor so undo history and scroll survive.
+   * @param {'write'|'read'|'source'} mode Target view mode.
+   * @returns {Promise<void>}
+   */
+  async #setViewMode(mode) {
+    if (this.#builtIn) {
+      return;
+    }
+    const { currentId = null } = this.#docs?.getState() ?? {};
+    if (!currentId) {
+      return;
+    }
+    if (mode === 'source') {
+      if (this.#currentLocked()) {
+        const updated = await this.#docs?.setLock(currentId, false);
+        if (!updated || !this.isConnected) {
+          return;
+        }
+        this.#editor?.setReadOnly(false);
+      }
+      this.#sourceMode = true;
+      this.#editor?.setSourceMode(true);
+      this.#refreshChrome();
+      return;
+    }
+    this.#sourceMode = false;
+    this.#editor?.setSourceMode(false);
+    const wantLock = mode === 'read';
+    if (this.#currentLocked() !== wantLock) {
+      await this.#setLockState(wantLock);
+      return;
+    }
+    this.#refreshChrome();
   }
 
   /**
@@ -1057,6 +1104,7 @@ class ParsiPageHome extends PeyElement {
     this.#menuEl?.configure({
       hasDocument: currentId !== null,
       readOnly: locked,
+      sourceMode: this.#builtIn !== null ? false : this.#sourceMode,
       builtInOpen: this.#builtIn !== null,
       fullscreen: this.#fullscreen,
     });
@@ -1132,6 +1180,7 @@ class ParsiPageHome extends PeyElement {
         configure: (element) => element.configure({
           hasDocument: currentId !== null,
           readOnly: this.#builtIn !== null || this.#currentLocked(),
+          sourceMode: this.#builtIn !== null ? false : this.#sourceMode,
           builtInOpen: this.#builtIn !== null,
           fullscreen: this.#fullscreen,
         }),
@@ -1585,6 +1634,7 @@ class ParsiPageHome extends PeyElement {
         fontSize: this.#prefs?.getState().fontSize ?? 16,
         colorScheme: this.#resolveColorScheme(),
         readOnly: this.#builtIn !== null || this.#currentLocked(),
+        sourceMode: this.#builtIn !== null ? false : this.#sourceMode,
         t: this.#t,
         assetBaseUrl: this.#assetBaseUrl,
         onChange: (value) => {

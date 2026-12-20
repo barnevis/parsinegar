@@ -10,15 +10,17 @@
  * @param {Function} options.t Translation function.
  * @param {boolean} options.hasDocument Whether a document is open.
  * @param {boolean} [options.readOnly] Whether the open view is locked for reading.
+ * @param {boolean} [options.sourceMode] Whether raw Markdown source mode is active.
  * @param {boolean} [options.builtInOpen] Whether a built-in doc is showing.
  * @returns {Array<object>} Menus with `{ id, label, items: [{ id, label, action, disabled, shortcut }] }`.
  * Insert items carry their keyboard shortcut display (`shortcut` is absent elsewhere).
  * The admonition item carries `children` (one per kind) instead of an action:
  * the first submenu of the project.
  */
-export function buildMenuModel({ t, hasDocument, readOnly = false, builtInOpen = false } = {}) {
+export function buildMenuModel({ t, hasDocument, readOnly = false, sourceMode = false, builtInOpen = false } = {}) {
   const translate = typeof t === 'function' ? t : (key) => key;
   const locked = readOnly === true;
+  const rawSource = sourceMode === true;
   const builtIn = builtInOpen === true;
   const fileItems = [
     { id: 'new-document', label: translate('parsinegar.documents.new'), action: 'new-document', disabled: false },
@@ -45,6 +47,8 @@ export function buildMenuModel({ t, hasDocument, readOnly = false, builtInOpen =
     helpItems.push({ id: 'back-to-documents', label: translate('parsinegar.builtin.back'), action: 'back-to-documents', disabled: false });
   }
   const modeDisabled = !hasDocument || builtIn;
+  const inRead = locked && !rawSource;
+  const inWrite = !locked && !rawSource;
   return [
     {
       id: 'file',
@@ -98,8 +102,9 @@ export function buildMenuModel({ t, hasDocument, readOnly = false, builtInOpen =
       items: [
         { id: 'toggle-side', label: translate('parsinegar.view.side'), action: 'toggle-side', disabled: false },
         { id: 'toggle-status', label: translate('parsinegar.view.status'), action: 'toggle-status', disabled: false },
-        { id: 'read-mode', label: translate('parsinegar.view.read'), action: 'read-mode', disabled: modeDisabled || locked },
-        { id: 'write-mode', label: translate('parsinegar.view.write'), action: 'write-mode', disabled: modeDisabled || !locked },
+        { id: 'read-mode', label: translate('parsinegar.view.read'), action: 'read-mode', disabled: modeDisabled || inRead },
+        { id: 'write-mode', label: translate('parsinegar.view.write'), action: 'write-mode', disabled: modeDisabled || inWrite },
+        { id: 'source-mode', label: translate('parsinegar.view.source'), action: 'source-mode', disabled: modeDisabled || rawSource },
       ],
     },
     {

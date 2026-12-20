@@ -759,3 +759,53 @@ test('should_consume_homeend_when_already_at_the_edge', () => {
     host.remove();
   }
 });
+
+test('should_reveal_all_markdown_marks_and_preserve_history_in_source_mode', () => {
+  const sample = [
+    '# عنوان',
+    '**پررنگ** و *مورب* و ==برجسته==',
+    '- [ ] کار',
+    '---',
+    '```js',
+    'const x = 1;',
+    '```',
+    '...هشدار',
+    'متن هشدار',
+    '...',
+  ].join('\n');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const editor = createMarkdownView(host, { document: sample });
+  try {
+    assert.equal(editor.isSourceMode(), false);
+    assert.ok(host.querySelector('.parsi-mark'), 'expected hidden marks in live preview');
+    assert.ok(host.querySelector('.parsi-fence-hidden'), 'expected hidden code fences in live preview');
+    assert.ok(host.querySelector('.parsi-task-box'), 'expected rendered task box in live preview');
+    assert.ok(host.querySelector('.parsi-admonition-line'), 'expected admonition styling in live preview');
+
+    editor.setSourceMode(true);
+    assert.equal(editor.isSourceMode(), true);
+    assert.equal(host.querySelector('.parsi-mark'), null, 'expected no hidden marks in source mode');
+    assert.equal(host.querySelector('.parsi-fence-hidden'), null, 'expected code fences visible in source mode');
+    assert.equal(host.querySelector('.parsi-task-box'), null, 'expected raw task syntax in source mode');
+    assert.equal(host.querySelector('.parsi-admonition-line'), null, 'expected raw admonition fences in source mode');
+    assert.equal(host.querySelector('.parsi-hr'), null, 'expected raw horizontal rule in source mode');
+    assert.ok(host.querySelector('.cm-content').textContent.includes('# عنوان'));
+    assert.ok(host.querySelector('.cm-content').textContent.includes('```js'));
+
+    // Editing and undo survive toggling source mode off and back on.
+    const content = host.querySelector('.cm-content');
+    const view = EditorView.findFromDOM(content);
+    view.dispatch({ changes: { from: view.state.doc.length, insert: '\nافزوده' } });
+    assert.ok(editor.getValue().endsWith('افزوده'));
+
+    editor.setSourceMode(false);
+    assert.equal(editor.isSourceMode(), false);
+    assert.ok(host.querySelector('.parsi-mark'), 'expected live preview restored');
+    editor.undo();
+    assert.equal(editor.getValue(), sample, 'expected undo history preserved across source-mode toggle');
+  } finally {
+    editor.destroy();
+    host.remove();
+  }
+});

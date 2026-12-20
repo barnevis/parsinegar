@@ -161,19 +161,27 @@ test('should_disable_mode_toggle_without_document_or_for_builtin', () => {
 });
 
 test('should_toggle_mode_items_when_read_only_changes', () => {
-  // The active mode stays unclickable; the other one switches.
+  // The active mode stays unclickable; the other two switch.
   const open = buildMenuModel({ t: translate, hasDocument: true });
   const view = open.find(({ id }) => id === 'view');
   assert.equal(view.items.find(({ id }) => id === 'read-mode').disabled, false);
   assert.equal(view.items.find(({ id }) => id === 'write-mode').disabled, true);
+  assert.equal(view.items.find(({ id }) => id === 'source-mode').disabled, false);
   const locked = buildMenuModel({ t: translate, hasDocument: true, readOnly: true });
   const lockedView = locked.find(({ id }) => id === 'view');
   assert.equal(lockedView.items.find(({ id }) => id === 'read-mode').disabled, true);
   assert.equal(lockedView.items.find(({ id }) => id === 'write-mode').disabled, false);
+  assert.equal(lockedView.items.find(({ id }) => id === 'source-mode').disabled, false);
+  const source = buildMenuModel({ t: translate, hasDocument: true, sourceMode: true });
+  const sourceView = source.find(({ id }) => id === 'view');
+  assert.equal(sourceView.items.find(({ id }) => id === 'read-mode').disabled, false);
+  assert.equal(sourceView.items.find(({ id }) => id === 'write-mode').disabled, false);
+  assert.equal(sourceView.items.find(({ id }) => id === 'source-mode').disabled, true);
   const none = buildMenuModel({ t: translate, hasDocument: false });
   const bareView = none.find(({ id }) => id === 'view');
   assert.equal(bareView.items.find(({ id }) => id === 'read-mode').disabled, true);
   assert.equal(bareView.items.find(({ id }) => id === 'write-mode').disabled, true);
+  assert.equal(bareView.items.find(({ id }) => id === 'source-mode').disabled, true);
 });
 
 test('should_offer_new_folder_when_file_menu_is_read', () => {

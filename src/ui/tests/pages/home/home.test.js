@@ -692,18 +692,34 @@ test('should_lock_and_unlock_when_mode_items_are_clicked', async () => {
 });
 
 test('should_toggle_lock_when_mode_toggle_is_clicked', async () => {
-  const documents = createDocuments([{ id: 'd1', title: 't', content: 'متن', updatedAt: 1 }]);
+  const documents = createDocuments([{ id: 'd1', title: 't', content: '# عنوان\nمتن', updatedAt: 1 }]);
   const element = await mountWithDocuments(documents);
   try {
     const toggle = () => inChild(element, 'parsi-menu-bar', '[data-mode-toggle]');
+    const option = (mode) => inChild(element, 'parsi-menu-bar', `[data-mode-option="${mode}"]`);
     assert.ok(toggle().innerHTML.includes('#edit'));
+    // Switch to read mode
     toggle().click();
     await settled();
-    assert.ok(inChild(element, 'parsi-status-bar', '[part="lock-chip"]'), 'expected the toggle to lock');
+    option('read').click();
+    await settled();
+    assert.ok(inChild(element, 'parsi-status-bar', '[part="lock-chip"]'), 'expected read mode to lock');
     assert.ok(toggle().innerHTML.includes('#visibility'));
+    // Switch to source mode (unlocks and shows raw Markdown marks)
     toggle().click();
     await settled();
-    assert.equal(inChild(element, 'parsi-status-bar', '[part="lock-chip"]'), null);
+    option('source').click();
+    await settled();
+    assert.equal(inChild(element, 'parsi-status-bar', '[part="lock-chip"]'), null, 'expected source mode unlocked');
+    assert.ok(toggle().innerHTML.includes('#code'));
+    assert.equal(element.shadowRoot.querySelector('.parsi-mark'), null, 'expected raw Markdown marks visible');
+    // Switch back to write mode (restores live preview)
+    toggle().click();
+    await settled();
+    option('write').click();
+    await settled();
+    assert.ok(toggle().innerHTML.includes('#edit'));
+    assert.ok(element.shadowRoot.querySelector('.parsi-mark'), 'expected live preview restored');
   } finally {
     element.remove();
   }

@@ -29,8 +29,10 @@ class ParsiMenuBar extends PeyElement {
   #t = (key) => key;
   #hasDocument = false;
   #readOnly = false;
+  #sourceMode = false;
   #builtInOpen = false;
   #openMenu = null;
+  #modeOpen = false;
   #searchOpen = false;
   #downloadOpen = false;
   #fullscreen = false;
@@ -40,7 +42,7 @@ class ParsiMenuBar extends PeyElement {
   #formatNumber = String;
   #assetBaseUrl = null;
     #onDocumentClick = (event) => {
-    if (this.#openMenu === null && !this.#searchOpen && !this.#downloadOpen) {
+    if (this.#openMenu === null && !this.#modeOpen && !this.#searchOpen && !this.#downloadOpen) {
       return;
     }
     if (event.composedPath().includes(this)) {
@@ -49,6 +51,7 @@ class ParsiMenuBar extends PeyElement {
     // Outside click only hides the dropdowns; the search highlight stays
     // until an explicit close (toggle or Escape) emits `search-close`.
     this.#openMenu = null;
+    this.#modeOpen = false;
     this.#searchOpen = false;
     this.#downloadOpen = false;
     this.#openSubmenu = null;
@@ -64,6 +67,10 @@ class ParsiMenuBar extends PeyElement {
     }
     if (event.key === 'Escape' && this.#openMenu !== null) {
       this.#openMenu = null;
+      this.requestRender();
+    }
+    if (event.key === 'Escape' && this.#modeOpen) {
+      this.#modeOpen = false;
       this.requestRender();
     }
     if (event.key === 'Escape' && this.#downloadOpen) {
@@ -115,7 +122,7 @@ class ParsiMenuBar extends PeyElement {
    * @param {Function} [data.formatNumber] Number formatter.
    * @returns {void}
    */
-  configure({ hasDocument, searchOpen, search, searchFocus, formatNumber, readOnly, builtInOpen, fullscreen } = {}) {
+  configure({ hasDocument, searchOpen, search, searchFocus, formatNumber, readOnly, sourceMode, builtInOpen, fullscreen } = {}) {
     if (typeof hasDocument === 'boolean') {
       this.#hasDocument = hasDocument;
     }
@@ -124,6 +131,9 @@ class ParsiMenuBar extends PeyElement {
     }
     if (typeof readOnly === 'boolean') {
       this.#readOnly = readOnly;
+    }
+    if (typeof sourceMode === 'boolean') {
+      this.#sourceMode = sourceMode;
     }
     if (typeof builtInOpen === 'boolean') {
       this.#builtInOpen = builtInOpen;
@@ -254,16 +264,36 @@ class ParsiMenuBar extends PeyElement {
     }
     const modeToggle = event.target?.closest?.('[data-mode-toggle]');
     if (modeToggle && !modeToggle.disabled) {
-      // Same road as the file-menu mode item and the view-mode items: the
-      // parent maps the action to behavior and echoes the state back.
+      this.#modeOpen = !this.#modeOpen;
+      if (this.#modeOpen) {
+        this.#openMenu = null;
+        this.#downloadOpen = false;
+        this.#openSubmenu = null;
+        this.#submenuFlip = false;
+      }
+      this.requestRender();
+      return;
+    }
+    const modeOption = event.target?.closest?.('[data-mode-option]');
+    if (modeOption && !modeOption.disabled) {
+      const mode = modeOption.getAttribute('data-mode-option');
+      const action = mode === 'read'
+        ? 'read-mode'
+        : mode === 'source'
+          ? 'source-mode'
+          : 'write-mode';
+      this.#modeOpen = false;
+      this.requestRender();
       this.dispatchEvent(
-        new CustomEvent('menu-action', { bubbles: true, composed: true, detail: { action: 'toggle-lock' } }),
+        new CustomEvent('menu-action', { bubbles: true, composed: true, detail: { action } }),
       );
       return;
     }
     const toggle = event.target?.closest?.('[data-search-toggle]');
     if (toggle) {      this.#searchOpen = !this.#searchOpen;
       if (this.#searchOpen) {
+        this.#modeOpen = false;
+        this.#downloadOpen = false;
         this.requestRender();
         // The render lands on a microtask; focus the query input after it.
         queueMicrotask(() => this.shadowRoot?.querySelector('[data-search-query]')?.focus());
@@ -285,6 +315,12 @@ class ParsiMenuBar extends PeyElement {
     const downloadToggle = event.target?.closest?.('[data-download-toggle]');
     if (downloadToggle && !downloadToggle.disabled) {
       this.#downloadOpen = !this.#downloadOpen;
+      if (this.#downloadOpen) {
+        this.#openMenu = null;
+        this.#modeOpen = false;
+        this.#openSubmenu = null;
+        this.#submenuFlip = false;
+      }
       this.requestRender();
       return;
     }
@@ -323,6 +359,8 @@ class ParsiMenuBar extends PeyElement {
     if (button) {
       const id = button.getAttribute('data-menu');
       this.#openMenu = this.#openMenu === id ? null : id;
+      this.#modeOpen = false;
+      this.#downloadOpen = false;
       this.#openSubmenu = null;
       this.#submenuFlip = false;
       this.requestRender();
@@ -368,12 +406,20 @@ class ParsiMenuBar extends PeyElement {
       t: this.#t,
       hasDocument: this.#hasDocument,
       readOnly: this.#readOnly,
+      sourceMode: this.#sourceMode,
       builtInOpen: this.#builtInOpen,
     });
-    // The mode toggle mirrors the file-menu mode item: both its icon and its
-    // tooltip name the active state (pencil = writing, eye = reading).
-    const modeLabel = this.#readOnly ? 'parsinegar.view.read' : 'parsinegar.view.write';
     const modeDisabled = !this.#hasDocument || this.#builtInOpen;
+    const activeMode = this.#sourceMode
+      ? { icon: 'code', label: 'parsinegar.view.source' }
+      : this.#readOnly
+        ? { icon: 'visibility', label: 'parsinegar.view.read' }
+        : { icon: 'edit', label: 'parsinegar.view.write' };
+    const modeOptions = [
+      { id: 'write', icon: 'edit', label: 'parsinegar.view.write', checked: !this.#readOnly && !this.#sourceMode },
+      { id: 'read', icon: 'visibility', label: 'parsinegar.view.read', checked: this.#readOnly && !this.#sourceMode },
+      { id: 'source', icon: 'code', label: 'parsinegar.view.source', checked: this.#sourceMode },
+    ];
     const markup = menus.map((menu) => {
       const open = this.#openMenu === menu.id;
       return `
@@ -399,7 +445,10 @@ class ParsiMenuBar extends PeyElement {
     return `
       <div part="menubar" role="menubar">${markup}
         <div part="mode">
-          <button type="button" part="mode-toggle" data-mode-toggle data-pey-preserve="mode-toggle" data-pey-preserve-state="focus" aria-label="${escapeHtml(this.#t(modeLabel))}" data-tooltip="${escapeHtml(this.#t(modeLabel))}" ${modeDisabled ? 'disabled' : ''}>${iconMarkup(this.#assetBaseUrl, this.#readOnly ? 'visibility' : 'edit')}</button>
+          <button type="button" part="mode-toggle" data-mode-toggle data-pey-preserve="mode-toggle" data-pey-preserve-state="focus" aria-haspopup="true" aria-expanded="${this.#modeOpen}" aria-label="${escapeHtml(this.#t(activeMode.label))}" data-tooltip="${escapeHtml(this.#t(activeMode.label))}" ${modeDisabled ? 'disabled' : ''}>${iconMarkup(this.#assetBaseUrl, activeMode.icon)}</button>
+          <div part="mode-dropdown" role="menu" ${this.#modeOpen ? '' : 'hidden'}>${modeOptions.map((option) => `
+            <button type="button" part="mode-option" role="menuitemradio" aria-checked="${option.checked}" data-mode-option="${option.id}">${iconMarkup(this.#assetBaseUrl, option.icon)}<span part="mode-option-label">${escapeHtml(this.#t(option.label))}</span><span part="mode-check" aria-hidden="true">${option.checked ? iconMarkup(this.#assetBaseUrl, 'check') : ''}</span></button>`).join('')}
+          </div>
         </div>
         <div part="download">
           <button type="button" part="download-toggle" data-download-toggle data-pey-preserve="download-toggle" data-pey-preserve-state="focus" aria-haspopup="true" aria-expanded="${this.#downloadOpen}" aria-label="${escapeHtml(this.#t('parsinegar.documents.downloadMenu'))}" data-tooltip="${escapeHtml(this.#t('parsinegar.documents.downloadMenu'))}" ${modeDisabled ? 'disabled' : ''}>${iconMarkup(this.#assetBaseUrl, 'download')}</button>

@@ -400,7 +400,7 @@ test('should_offer_read_and_write_when_view_menu_is_open', async () => {
   }
 });
 
-test('should_emit_toggle_lock_when_mode_toggle_is_clicked', async () => {
+test('should_open_mode_menu_and_emit_selected_mode_action', async () => {
   const element = mount();
   try {
     await flush();
@@ -411,15 +411,50 @@ test('should_emit_toggle_lock_when_mode_toggle_is_clicked', async () => {
     assert.ok(toggle.innerHTML.includes('#edit'));
     assert.equal(toggle.getAttribute('aria-label'), 'parsinegar.view.write');
     assert.equal(toggle.getAttribute('data-tooltip'), 'parsinegar.view.write');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(element.shadowRoot.querySelector('[part="mode-dropdown"]').hidden, true);
+
+    // Open mode menu and pick read mode
     toggle.click();
     await flush();
-    assert.deepEqual(seen, [{ action: 'toggle-lock' }]);
+    assert.equal(element.shadowRoot.querySelector('[data-mode-toggle]').getAttribute('aria-expanded'), 'true');
+    assert.equal(element.shadowRoot.querySelector('[part="mode-dropdown"]').hidden, false);
+    assert.equal(element.shadowRoot.querySelector('[data-mode-option="write"]').getAttribute('aria-checked'), 'true');
+    assert.equal(element.shadowRoot.querySelector('[data-mode-option="read"]').getAttribute('aria-checked'), 'false');
+    assert.equal(element.shadowRoot.querySelector('[data-mode-option="source"]').getAttribute('aria-checked'), 'false');
+    element.shadowRoot.querySelector('[data-mode-option="read"]').click();
+    await flush();
+    assert.deepEqual(seen, [{ action: 'read-mode' }]);
+    assert.equal(element.shadowRoot.querySelector('[part="mode-dropdown"]').hidden, true);
+
+    // Read state icon & tooltip
     element.configure({ readOnly: true });
     await flush();
     const readToggle = element.shadowRoot.querySelector('[data-mode-toggle]');
     assert.ok(readToggle.innerHTML.includes('#visibility'));
     assert.equal(readToggle.getAttribute('aria-label'), 'parsinegar.view.read');
     assert.equal(readToggle.getAttribute('data-tooltip'), 'parsinegar.view.read');
+
+    // Pick source mode and verify code icon & tooltip
+    readToggle.click();
+    await flush();
+    element.shadowRoot.querySelector('[data-mode-option="source"]').click();
+    await flush();
+    assert.deepEqual(seen, [{ action: 'read-mode' }, { action: 'source-mode' }]);
+    element.configure({ readOnly: false, sourceMode: true });
+    await flush();
+    const sourceToggle = element.shadowRoot.querySelector('[data-mode-toggle]');
+    assert.ok(sourceToggle.innerHTML.includes('#code'));
+    assert.equal(sourceToggle.getAttribute('aria-label'), 'parsinegar.view.source');
+    assert.equal(sourceToggle.getAttribute('data-tooltip'), 'parsinegar.view.source');
+
+    // Escape closes an open mode menu
+    sourceToggle.click();
+    await flush();
+    assert.equal(element.shadowRoot.querySelector('[part="mode-dropdown"]').hidden, false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    assert.equal(element.shadowRoot.querySelector('[part="mode-dropdown"]').hidden, true);
   } finally {
     element.remove();
   }
