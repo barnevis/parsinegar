@@ -409,12 +409,17 @@ test('should_emit_toggle_lock_when_mode_toggle_is_clicked', async () => {
     const toggle = element.shadowRoot.querySelector('[data-mode-toggle]');
     assert.ok(toggle, 'expected the mode toggle');
     assert.ok(toggle.innerHTML.includes('#edit'));
+    assert.equal(toggle.getAttribute('aria-label'), 'parsinegar.view.write');
+    assert.equal(toggle.getAttribute('data-tooltip'), 'parsinegar.view.write');
     toggle.click();
     await flush();
     assert.deepEqual(seen, [{ action: 'toggle-lock' }]);
     element.configure({ readOnly: true });
     await flush();
-    assert.ok(element.shadowRoot.querySelector('[data-mode-toggle]').innerHTML.includes('#visibility'));
+    const readToggle = element.shadowRoot.querySelector('[data-mode-toggle]');
+    assert.ok(readToggle.innerHTML.includes('#visibility'));
+    assert.equal(readToggle.getAttribute('aria-label'), 'parsinegar.view.read');
+    assert.equal(readToggle.getAttribute('data-tooltip'), 'parsinegar.view.read');
   } finally {
     element.remove();
   }

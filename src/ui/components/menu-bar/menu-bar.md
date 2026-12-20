@@ -16,7 +16,7 @@
 ## API عمومی
 
 - `configure({ hasDocument })` — قابلیت‌های منو را به‌روز می‌کند (مثلاً بعد از باز یا بسته شدن سند) و ریرندر می‌کند. مثال: `menu.configure({ hasDocument: true })`.
-- `configure({ readOnly, builtInOpen })` — استیت حالت را هدایت می‌کند: `readOnly` لیبل دکمه حالت را برمی‌گرداند (حالت خواندن/حالت نوشتن)، `builtInOpen` آیتم بازگشت-به-اسناد را نشان می‌دهد و دکمه را غیرفعال می‌کند (داخلی‌ها همیشه خواندنی‌اند). مثال: `menu.configure({ readOnly: true, builtInOpen: false })`.
+- `configure({ readOnly, builtInOpen })` — استیت حالت را هدایت می‌کند: `readOnly` آیکون و لیبل/راهنمای شناور دکمه حالت را برمی‌گرداند (مداد با «حالت نوشتن» در حالت نوشتن، چشم با «حالت خواندن» در حالت خواندن)، `builtInOpen` آیتم بازگشت-به-اسناد را نشان می‌دهد و دکمه را غیرفعال می‌کند (داخلی‌ها همیشه خواندنی‌اند). مثال: `menu.configure({ readOnly: true, builtInOpen: false })`.
 - `configure({ searchOpen, search, searchFocus })` — دراپ‌دان جست‌وجو را هدایت می‌کند: `searchOpen` نشان/پنهانش می‌کند (باز شدن روی ورودی عبارت فوکس می‌کند، یا با `searchFocus: 'replace'` روی ورودی جایگزینی)، `search` استیت نمایشی فرم را عوض می‌کند (`{ query, replace, caseSensitive, wholeWord, regexp, inSelection, count, invalidRegexp, replaced }`) و `search: null` فرم را به پیش‌فرض ریست می‌کند. مثال: `menu.configure({ searchOpen: true, search: { query: 'a', count: { current: 1, total: 2 } } })`.
 
 ## ایونت‌ها

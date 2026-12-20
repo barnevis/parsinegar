@@ -370,9 +370,9 @@ class ParsiMenuBar extends PeyElement {
       readOnly: this.#readOnly,
       builtInOpen: this.#builtInOpen,
     });
-    // The mode toggle mirrors the file-menu mode item: it shows the current
-    // state (reading/writing) and its label names the switch it performs.
-    const modeLabel = this.#readOnly ? 'parsinegar.view.write' : 'parsinegar.view.read';
+    // The mode toggle mirrors the file-menu mode item: both its icon and its
+    // tooltip name the active state (pencil = writing, eye = reading).
+    const modeLabel = this.#readOnly ? 'parsinegar.view.read' : 'parsinegar.view.write';
     const modeDisabled = !this.#hasDocument || this.#builtInOpen;
     const markup = menus.map((menu) => {
       const open = this.#openMenu === menu.id;
