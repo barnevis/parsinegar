@@ -212,7 +212,7 @@ export function renderFilesView({ t, items, folders = [], currentId, openMenuId,
     if (editing && editing.id === item.id) {
       return `
     <li part="docs-item">
-      <input type="text" part="docs-rename" data-rename-input="${id}" value="${title}" maxlength="120" aria-label="${escapeHtml(translate('parsinegar.documents.rename'))}">
+      <input type="text" part="docs-rename" data-rename-input="${id}" data-pey-preserve="rename-input" data-pey-preserve-state="value selection focus" value="${title}" maxlength="120" aria-label="${escapeHtml(translate('parsinegar.documents.rename'))}">
       ${editing.error ? `<p part="docs-error" role="alert">${escapeHtml(translate(editing.error))}</p>` : ''}
     </li>`;
     }
@@ -228,7 +228,7 @@ export function renderFilesView({ t, items, folders = [], currentId, openMenuId,
     if (editing && editing.id === folderKey) {
       return `
     <li part="docs-item">
-      <input type="text" part="docs-rename" data-rename-input="${escapeHtml(folderKey)}" value="${escapeHtml(node.label)}" maxlength="120" aria-label="${escapeHtml(translate('parsinegar.folders.rename'))}">
+      <input type="text" part="docs-rename" data-rename-input="${escapeHtml(folderKey)}" data-pey-preserve="rename-input" data-pey-preserve-state="value selection focus" value="${escapeHtml(node.label)}" maxlength="120" aria-label="${escapeHtml(translate('parsinegar.folders.rename'))}">
       ${editing.error ? `<p part="docs-error" role="alert">${escapeHtml(translate(editing.error))}</p>` : ''}
     </li>`;
     }

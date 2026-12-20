@@ -268,7 +268,8 @@
 }
 [part="docs-rename"] {
   font: inherit;
-  flex: 1;
+  flex: 1 1 100%;
+  box-sizing: border-box;
   min-inline-size: 0;
   border: 1px solid var(--pey-color-border, #d8d8de);
   border-radius: 8px;
@@ -276,10 +277,20 @@
   padding: 0.35rem 0.6rem;
   color: inherit;
 }
+/* Inline duplicate-name warning banner: warm amber wash with a matching border
+   matching the side panel's banner rhythm; auto-dismisses after a short delay. */
 [part="docs-error"] {
-  margin: 0.3rem 0 0;
-  font-size: 0.85rem;
-  color: var(--pey-color-status-error, #d24545);
+  flex: 1 1 100%;
+  box-sizing: border-box;
+  margin: 0.25rem 0 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--parsi-color-warning, #b45309) 45%, transparent);
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--parsi-color-warning, #b45309) 14%, transparent);
+  color: var(--parsi-color-warning, #b45309);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 [part="files-bar"] {
   display: flex;

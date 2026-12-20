@@ -80,6 +80,8 @@ test('should_render_rename_input_when_editing', () => {
     editing: { id: 'a', error: null },
   });
   assert.ok(html.includes('data-rename-input="a"'));
+  assert.ok(html.includes('data-pey-preserve="rename-input"'));
+  assert.ok(html.includes('data-pey-preserve-state="value selection focus"'));
   assert.ok(html.includes('value="اول"'));
   assert.ok(!html.includes('part="docs-error"'));
 });

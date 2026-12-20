@@ -13,6 +13,8 @@ import { outlineSignature } from '../workbench/outline.js';
 
 const TAG = 'parsi-side-panel';
 const STYLE_URL = new URL('./side-panel.css', import.meta.url).href;
+// Transient inline rename warning lifetime before auto-dismissal.
+const RENAME_ERROR_TIMEOUT_MS = 3500;
 
 class ParsiSidePanel extends PeyElement {
   #t = (key) => key;
@@ -49,6 +51,7 @@ class ParsiSidePanel extends PeyElement {
   #sortMenuOpen = false;
   #editingId = null;
   #renameError = null;
+  #renameErrorTimer = null;
   #mindmapMode = false;
   #filesSort = DEFAULT_FILES_SORT;
   #sync = null;
@@ -88,9 +91,39 @@ class ParsiSidePanel extends PeyElement {
   }
 
   disconnectedCallback() {
+    this.#clearRenameErrorTimer();
     document.removeEventListener('click', this.#onDocumentClick);
     document.removeEventListener('keydown', this.#onDocumentKeydown);
     super.disconnectedCallback();
+  }
+
+  #clearRenameErrorTimer() {
+    if (this.#renameErrorTimer !== null) {
+      clearTimeout(this.#renameErrorTimer);
+      this.#renameErrorTimer = null;
+    }
+  }
+
+  // Removes the transient warning banner without re-rendering so the live
+  // rename input keeps its draft text, focus, and caret position.
+  #dismissRenameError() {
+    this.#clearRenameErrorTimer();
+    if (this.#renameError === null) {
+      return;
+    }
+    this.#renameError = null;
+    if (this.#applied !== null) {
+      this.#applied = { ...this.#applied, renameError: null };
+    }
+    this.shadowRoot?.querySelector('[part="docs-error"]')?.remove();
+  }
+
+  #armRenameErrorTimer() {
+    this.#clearRenameErrorTimer();
+    this.#renameErrorTimer = setTimeout(() => {
+      this.#renameErrorTimer = null;
+      this.#dismissRenameError();
+    }, RENAME_ERROR_TIMEOUT_MS);
   }
 
   /**
@@ -188,6 +221,7 @@ class ParsiSidePanel extends PeyElement {
    * @returns {void}
    */
   cancelRename() {
+    this.#clearRenameErrorTimer();
     if (this.#editingId === null && this.#renameError === null) {
       return;
     }
@@ -205,10 +239,11 @@ class ParsiSidePanel extends PeyElement {
     if (typeof id !== 'string' || id.length === 0) {
       return;
     }
+    this.#clearRenameErrorTimer();
     this.#editingId = id;
     this.#renameError = null;
     this.#openFileMenu = null;
-    this.requestRender();
+    this.requestRender({ preserve: false });
   }
 
   /**
@@ -232,6 +267,11 @@ class ParsiSidePanel extends PeyElement {
    * @returns {void}
    */
   configure({ activeView, mindmapMode, items, folders, currentId, documentText, settings, activeLine, renameError, sortMode, sync, folderCollapsed } = {}) {
+    if (typeof renameError === 'string' && renameError.length > 0) {
+      this.#armRenameErrorTimer();
+    } else if (renameError === null) {
+      this.#clearRenameErrorTimer();
+    }
     const next = this.#store({ activeView, mindmapMode, items, folders, currentId, documentText, settings, activeLine, renameError, sortMode, sync, folderCollapsed });
     const prev = this.#applied;
     // Collapsed lines refer to line numbers, so a changed document (new
@@ -285,6 +325,11 @@ class ParsiSidePanel extends PeyElement {
 
   handleEvent(event) {
     if (event.type === 'input') {
+      const renameInput = event.target?.closest?.('[data-rename-input]');
+      if (renameInput) {
+        this.#dismissRenameError();
+        return;
+      }
       const area = event.target?.closest?.('[data-sync-field="ignore"]');
       if (area) {
         const button = this.shadowRoot?.querySelector('[data-sync-ignore-save]');
@@ -305,6 +350,7 @@ class ParsiSidePanel extends PeyElement {
           }),
         );
       } else if (input && event.key === 'Escape') {
+        this.#clearRenameErrorTimer();
         this.#editingId = null;
         this.#renameError = null;
         this.requestRender();
@@ -536,18 +582,20 @@ class ParsiSidePanel extends PeyElement {
     if (menuAction) {
       const renameId = menuAction.getAttribute('data-file-rename');
       if (renameId !== null) {
+        this.#clearRenameErrorTimer();
         this.#editingId = renameId;
         this.#renameError = null;
         this.#openFileMenu = null;
-        this.requestRender();
+        this.requestRender({ preserve: false });
         return;
       }
       const folderRenameId = menuAction.getAttribute('data-folder-rename');
       if (folderRenameId !== null) {
+        this.#clearRenameErrorTimer();
         this.#editingId = `folder:${folderRenameId}`;
         this.#renameError = null;
         this.#openFileMenu = null;
-        this.requestRender();
+        this.requestRender({ preserve: false });
         return;
       }
       const folderNewDocId = menuAction.getAttribute('data-folder-new-doc');
@@ -631,4 +679,4 @@ class ParsiSidePanel extends PeyElement {
 
 customElements.define(TAG, ParsiSidePanel);
 
-export { ParsiSidePanel, TAG };
+export { ParsiSidePanel, RENAME_ERROR_TIMEOUT_MS, TAG };

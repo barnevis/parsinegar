@@ -3,7 +3,7 @@ import '../../setup-dom.js';
 import '../../setup-styles.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TAG } from '../../../components/side-panel/side-panel.js';
+import { RENAME_ERROR_TIMEOUT_MS, TAG } from '../../../components/side-panel/side-panel.js';
 
 function createEvents() {
   return {
@@ -14,6 +14,10 @@ function createEvents() {
 
 function flush() {
   return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function flushMicrotasks() {
+  return new Promise((resolve) => queueMicrotask(() => queueMicrotask(() => queueMicrotask(resolve))));
 }
 
 function mount(refs = {}) {
@@ -344,6 +348,80 @@ test('should_cancel_rename_when_escape_is_pressed', async () => {
     assert.deepEqual(seen, []);
     assert.equal(element.shadowRoot.querySelector('[data-rename-input="a"]'), null);
   } finally {
+    element.remove();
+  }
+});
+
+test('should_auto_dismiss_rename_error_and_preserve_draft_input', async (t) => {
+  const element = mount({ items: [{ id: 'a', title: 'اول' }], currentId: null });
+  try {
+    await flush();
+    element.shadowRoot.querySelector('[data-doc-menu="a"]').click();
+    await flush();
+    element.shadowRoot.querySelector('[data-file-rename="a"]').click();
+    await flush();
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const input = element.shadowRoot.querySelector('[data-rename-input="a"]');
+    input.value = 'دوم';
+    element.configure({ renameError: 'parsinegar.documents.duplicate' });
+    await flushMicrotasks();
+    const banner = element.shadowRoot.querySelector('[part="docs-error"]');
+    assert.ok(banner, 'expected the warning banner rendered');
+    assert.equal(banner.getAttribute('role'), 'alert');
+    assert.equal(element.shadowRoot.querySelector('[data-rename-input="a"]').value, 'دوم', 'expected typed draft preserved');
+    t.mock.timers.tick(RENAME_ERROR_TIMEOUT_MS - 1);
+    assert.ok(element.shadowRoot.querySelector('[part="docs-error"]'), 'expected banner still visible before timeout');
+    t.mock.timers.tick(1);
+    assert.equal(element.shadowRoot.querySelector('[part="docs-error"]'), null, 'expected banner auto-dismissed');
+    assert.equal(element.shadowRoot.querySelector('[data-rename-input="a"]').value, 'دوم', 'expected draft preserved after dismissal');
+    element.configure({ renameError: 'parsinegar.documents.duplicate' });
+    await flushMicrotasks();
+    assert.ok(element.shadowRoot.querySelector('[part="docs-error"]'), 'expected banner able to reappear after dismissal');
+  } finally {
+    t.mock.timers.reset();
+    element.remove();
+  }
+});
+
+test('should_dismiss_rename_error_immediately_when_input_changes', async (t) => {
+  const element = mount({ items: [{ id: 'a', title: 'اول' }], currentId: null });
+  try {
+    await flush();
+    element.shadowRoot.querySelector('[data-doc-menu="a"]').click();
+    await flush();
+    element.shadowRoot.querySelector('[data-file-rename="a"]').click();
+    await flush();
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    element.configure({ renameError: 'parsinegar.documents.duplicate' });
+    await flushMicrotasks();
+    assert.ok(element.shadowRoot.querySelector('[part="docs-error"]'));
+    const input = element.shadowRoot.querySelector('[data-rename-input="a"]');
+    input.value = 'سوم';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    assert.equal(element.shadowRoot.querySelector('[part="docs-error"]'), null, 'expected banner cleared on input');
+    assert.equal(element.shadowRoot.querySelector('[data-rename-input="a"]'), input, 'expected input node kept intact');
+    t.mock.timers.tick(RENAME_ERROR_TIMEOUT_MS);
+    assert.equal(element.shadowRoot.querySelector('[part="docs-error"]'), null);
+  } finally {
+    t.mock.timers.reset();
+    element.remove();
+  }
+});
+
+test('should_clear_rename_error_timer_when_disconnected', async (t) => {
+  const element = mount({ items: [{ id: 'a', title: 'اول' }], currentId: null });
+  try {
+    await flush();
+    element.beginRename('a');
+    await flush();
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    element.configure({ renameError: 'parsinegar.documents.duplicate' });
+    await flushMicrotasks();
+    assert.ok(element.shadowRoot.querySelector('[part="docs-error"]'));
+    element.remove();
+    t.mock.timers.tick(RENAME_ERROR_TIMEOUT_MS);
+  } finally {
+    t.mock.timers.reset();
     element.remove();
   }
 });

@@ -15,6 +15,7 @@ html[data-theme="dark"] {
   --pey-color-border: #2e3642;
   --pey-color-accent: #5eead4;
   --pey-color-status-error: #e07070;
+  --parsi-color-warning: #fbbf24;
   --pey-color-focus-ring: rgb(94 234 212 / 0.45);
 }
 
@@ -33,6 +34,7 @@ html[data-theme="dark"] body {
     --pey-color-border: #2e3642;
     --pey-color-accent: #5eead4;
     --pey-color-status-error: #e07070;
+    --parsi-color-warning: #fbbf24;
     --pey-color-focus-ring: rgb(94 234 212 / 0.45);
   }
 
@@ -50,6 +52,7 @@ html[data-theme="sepia"] {
   --pey-color-border: #d3c4b3;
   --pey-color-accent: #8c6d46;
   --pey-color-status-error: #b3402e;
+  --parsi-color-warning: #854d0e;
   --pey-color-focus-ring: rgb(95 75 50 / 0.45);
 }
 
